@@ -61,11 +61,43 @@ class ResolvePlaceTests(unittest.TestCase):
         result = resolve_place("Tokke og Kviteseid, Telemark", MUNICIPALITIES)
         self.assertEqual((result["level"], result["name"]), ("county", "Telemark"))
 
-    def test_ambiguous_or_uncertain_places_stay_unplaced(self):
+    def test_ambiguous_places_stay_unplaced(self):
         self.assertIsNone(resolve_place("Våler", MUNICIPALITIES))
-        self.assertIsNone(resolve_place("Mo eller Lårdal, Telemark", MUNICIPALITIES))
-        self.assertIsNone(resolve_place("Mo? Telemark", MUNICIPALITIES))
         self.assertIsNone(resolve_place("Gol, Telemark", MUNICIPALITIES))
+
+    def test_uncertain_forms_are_placed_tentatively_and_flagged(self):
+        questioned = resolve_place("Tokke?, Telemark", MUNICIPALITIES)
+        self.assertEqual((questioned["level"], questioned["name"]), ("municipality", "Tokke"))
+        self.assertTrue(questioned["uncertain"])
+        self.assertIn("?", questioned["qualifiers"])
+
+        probable = resolve_place("truleg Kviteseid, Telemark", MUNICIPALITIES)
+        self.assertEqual(probable["name"], "Kviteseid")
+        self.assertTrue(probable["uncertain"])
+
+        agreeing = resolve_place("Mo eller Lårdal, Telemark", MUNICIPALITIES)
+        self.assertEqual((agreeing["level"], agreeing["name"]), ("municipality", "Tokke"))
+        self.assertTrue(agreeing["uncertain"])
+
+        slash = resolve_place("Skafså, Mo/ Lårdal, Telemark", MUNICIPALITIES)
+        self.assertEqual(slash["name"], "Tokke")
+        self.assertTrue(slash["uncertain"])
+
+        shared_county = resolve_place("Tokke el. Kviteseid, Telemark", MUNICIPALITIES)
+        self.assertEqual((shared_county["level"], shared_county["name"]), ("county", "Telemark"))
+        self.assertTrue(shared_county["uncertain"])
+
+        county_only = resolve_place("Telemark?", MUNICIPALITIES)
+        self.assertEqual((county_only["level"], county_only["name"]), ("county", "Telemark"))
+        self.assertTrue(county_only["uncertain"])
+
+    def test_unresolvable_alternatives_stay_unplaced(self):
+        # One alternative resolves and the other does not: the record could
+        # lie anywhere, so no tentative placement is made.
+        self.assertIsNone(resolve_place("Bykle / Holsa i Veum", MUNICIPALITIES))
+        self.assertIsNone(resolve_place("Ukjend stad?", MUNICIPALITIES))
+        # Alternatives in different counties are not merged.
+        self.assertIsNone(resolve_place("Gol eller Bykle", MUNICIPALITIES))
 
 
 if __name__ == "__main__":

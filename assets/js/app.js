@@ -29,6 +29,9 @@
   function recordAreaAssignment(record) {
     return record.place ? (areaIndex.placeAreas?.[record.place] ?? null) : null;
   }
+  function recordAreaUncertain(record) {
+    return Boolean(recordAreaAssignment(record)?.uncertain);
+  }
   function recordArea(record) {
     const key = recordAreaAssignment(record)?.areaKey;
     return key ? (areaByKey.get(key) ?? null) : null;
@@ -67,7 +70,7 @@
   const sortByBin = (left, right) =>
     left.bin.localeCompare(right.bin, "nn-NO", { numeric: true });
   window.initializeArchiveShell();
-  document.title = "Balladearkivet · digital rekonstruksjon";
+  document.title = "Balladearkivet · 2026";
   const home = document.getElementById("home");
   const hero = home.querySelector(".hero");
   hero.querySelector(".examples")?.remove();
@@ -80,6 +83,7 @@
   let browsePeriod = "";
   let browseCentury = "";
   let browseTitle = "";
+  let browseCollector = "";
   let browseUncertainDates = false;
   let currentPane = "home";
   let browseReturnState = null;
@@ -283,6 +287,219 @@
     (left, right) => left.start - right.start,
   );
 
+  // Innsamlarar: browsing groups spelling variants of the same collector name,
+  // and splits multi-collector forms («Olea Crøger og Hans Seeberg»,
+  // «M.B.Landstad/Olea Crøger») so the record is findable under each named
+  // collector. The grouping is a derived view used only for navigation; every
+  // record keeps and shows the raw SAMLAR value exactly as it stands in the
+  // source.
+  const UNKNOWN_COLLECTOR_KEY = "collector:unknown";
+  const UNKNOWN_COLLECTOR_LABEL = "Ukjend innsamlar";
+  // Documented same-person forms the initial+surname rule cannot join.
+  const collectorAliasKeys = new Map([
+    ["collector:name:i|egnund", "collector:name:i|mortensson"],
+    ["collector:name:i|mortenson", "collector:name:i|mortensson"],
+    ["collector:name:l|lindemann", "collector:name:l|lindeman"],
+    ["collector:name:m|mo", "collector:name:m|moe"],
+    ["collector:name:j|moes", "collector:name:j|moe"],
+    ["collector:name:j|skard", "collector:name:j|skar"],
+    ["collector:name:o|glasberg", "collector:name:o|grasberg"],
+    ["collector:name:h|kalbast", "collector:name:h|kaldbast"],
+    ["collector:name:h|kallbast", "collector:name:h|kaldbast"],
+    ["collector:name:t|hanås", "collector:name:t|hannås"],
+    ["collector:name:t|oftelie", "collector:name:t|oftelid"],
+    ["collector:name:j|fretzner", "collector:name:j|fritzner"],
+    ["collector:name:ÿ|vesås", "collector:name:ø|vesås"],
+    ["collector:name:j|bugge", "collector:name:j|berge"],
+    ["collector:name:g|schneider", "collector:name:a|schneider"],
+    ["collector:name:a|rui", "collector:name:a|nordbø"],
+  ]);
+  // Initials-only forms that are documented abbreviations in this archive.
+  const collectorInitialsAliases = new Map([
+    ["l.m.l", "collector:name:l|lindeman"],
+  ]);
+  const collectorTitleWords = new Set([
+    "fru",
+    "frk",
+    "pastor",
+    "provst",
+    "prost",
+    "hr",
+  ]);
+  const collectorNonNamePattern =
+    /\b(med|avskrift|samling\w*|oppskrift\w*|hand|hånd)\b/;
+
+  function collectorDisplayForm(raw) {
+    return String(raw ?? "")
+      .replace(/\s+/g, " ")
+      .replace(/[>,\s]+$/g, "")
+      .trim();
+  }
+
+  function collectorFold(text) {
+    return text
+      .toLowerCase()
+      .replace(/\(\?\)|[?()]/g, " ")
+      .replace(/ö/g, "ø")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function collectorPartTokens(part) {
+    return collectorFold(part.replace(/\([^)]*\)/g, " "))
+      .split(/[\s.]+/)
+      .filter((token) => token && !collectorTitleWords.has(token));
+  }
+
+  function collectorSplitParts(form) {
+    let parts = null;
+    let match = form.match(/^\((.+?)\)\s*(.+)$/);
+    if (match) {
+      parts = [match[1], match[2]];
+    } else {
+      match = form.match(/^(.+?)\s*\((?:el\.?\s+|eller\s+)?(.+?)\)$/);
+      if (match) {
+        const tokens = collectorPartTokens(match[2]);
+        // «(Olea Crøger)» is a second collector; «(Egnund)», «(?)» are not.
+        if (tokens.length >= 2 && tokens.at(-1).length >= 2) {
+          parts = [match[1], match[2]];
+        }
+      }
+    }
+    if (!parts) parts = [form];
+    return parts
+      .flatMap((part) =>
+        part.split(/\s*\/\s*|\s+og\s+|\s*&\s*|\s+etter\s+|\s+fra\s+|,/),
+      )
+      .map((part) =>
+        part.replace(/^\s*(?:etter|el\.?|eller|fra)\s+/i, "").trim(),
+      )
+      .filter(Boolean);
+  }
+
+  function collectorPartKey(part, borrow) {
+    const folded = collectorFold(part.replace(/\([^)]*\)/g, " "));
+    if (!folded) return { kind: "drop" };
+    if (/\bukjen[dt]\b/.test(folded)) return { kind: "unknown" };
+    if (collectorNonNamePattern.test(folded)) return { kind: "drop" };
+    const tokens = collectorPartTokens(part);
+    if (!tokens.length) return { kind: "drop" };
+    if (tokens.every((token) => token.length === 1)) {
+      const key = collectorInitialsAliases.get(tokens.join("."));
+      return key ? { kind: "key", key } : { kind: "drop" };
+    }
+    if (tokens.length === 1) {
+      if (borrow) {
+        const key = `collector:name:${tokens[0][0]}|${borrow.surname}`;
+        return {
+          kind: "key",
+          key: collectorAliasKeys.get(key) ?? key,
+          borrowed: borrow.text,
+        };
+      }
+      return { kind: "key", key: `collector:form:${tokens[0]}` };
+    }
+    const surname = tokens.at(-1).replace(/aa/g, "å");
+    const key = `collector:name:${tokens[0][0]}|${surname}`;
+    return { kind: "key", key: collectorAliasKeys.get(key) ?? key };
+  }
+
+  function collectorMemberships(raw) {
+    const form = collectorDisplayForm(raw);
+    if (!form) {
+      return {
+        form,
+        members: [
+          { key: UNKNOWN_COLLECTOR_KEY, label: UNKNOWN_COLLECTOR_LABEL },
+        ],
+        multi: false,
+      };
+    }
+    const parts = collectorSplitParts(form);
+    // «Nils og Arne Magerøy»: the single first name borrows the surname.
+    let borrow = null;
+    for (const part of parts) {
+      const folded = collectorFold(part.replace(/\([^)]*\)/g, " "));
+      if (/\bukjen[dt]\b/.test(folded) || collectorNonNamePattern.test(folded))
+        continue;
+      const tokens = collectorPartTokens(part);
+      if (tokens.length >= 2 && !tokens.every((token) => token.length === 1)) {
+        borrow = {
+          surname: tokens.at(-1).replace(/aa/g, "å"),
+          text: part.trim().split(/\s+/).at(-1),
+        };
+      }
+    }
+    const members = [];
+    for (const part of parts) {
+      const result = collectorPartKey(part, parts.length > 1 ? borrow : null);
+      if (result.kind !== "key") continue;
+      const label = result.borrowed ? `${part} ${result.borrowed}` : part;
+      if (!members.some((member) => member.key === result.key)) {
+        members.push({ key: result.key, label });
+      }
+    }
+    if (!members.length) {
+      members.push({
+        key: UNKNOWN_COLLECTOR_KEY,
+        label: UNKNOWN_COLLECTOR_LABEL,
+      });
+    }
+    return { form, members, multi: parts.length > 1 };
+  }
+
+  const collectorGroups = new Map();
+  const collectorKeysByBin = new Map();
+  for (const record of records) {
+    const { form, members, multi } = collectorMemberships(record.collector);
+    collectorKeysByBin.set(
+      record.bin,
+      members.map((member) => member.key),
+    );
+    for (const member of members) {
+      const group = collectorGroups.get(member.key) ?? {
+        key: member.key,
+        count: 0,
+        forms: new Map(),
+        singleForms: new Map(),
+        partLabels: new Map(),
+      };
+      group.count += 1;
+      const displayForm = form || "Ikkje oppgjeve i merka felt";
+      group.forms.set(displayForm, (group.forms.get(displayForm) ?? 0) + 1);
+      if (multi) {
+        group.partLabels.set(
+          member.label,
+          (group.partLabels.get(member.label) ?? 0) + 1,
+        );
+      } else {
+        group.singleForms.set(
+          displayForm,
+          (group.singleForms.get(displayForm) ?? 0) + 1,
+        );
+      }
+      collectorGroups.set(member.key, group);
+    }
+  }
+  for (const group of collectorGroups.values()) {
+    const topEntry = (map) =>
+      [...map.entries()].sort(
+        (left, right) => right[1] - left[1] || right[0].length - left[0].length,
+      )[0]?.[0];
+    group.label =
+      group.key === UNKNOWN_COLLECTOR_KEY
+        ? UNKNOWN_COLLECTOR_LABEL
+        : (topEntry(group.singleForms) ??
+          topEntry(group.partLabels) ??
+          topEntry(group.forms));
+    group.variants = [...group.forms.entries()]
+      .sort(
+        (left, right) =>
+          right[1] - left[1] || left[0].localeCompare(right[0], "nn-NO"),
+      )
+      .map(([form]) => form);
+  }
+
   function findSearchMatch(entry, query, mode) {
     for (const field of entry.fields) {
       if (field.value.includes(query)) {
@@ -481,7 +698,9 @@
 
   function renderRefineOptions(yearCounts, countyCounts, total) {
     const selectedYear = refineYear.value;
-    refineYear.replaceChildren(new Option(`Alle år (${resultCountFormatter.format(total.year)})`, ""));
+    refineYear.replaceChildren(
+      new Option(`Alle år (${resultCountFormatter.format(total.year)})`, ""),
+    );
     const centuries = new Map();
     for (const [key, value] of yearCounts) {
       if (!key.startsWith("d:")) continue;
@@ -500,17 +719,29 @@
           `c:${century}`,
         ),
       );
-      for (const [decade, value] of centuries.get(century).sort((a, b) => a[0] - b[0])) {
+      for (const [decade, value] of centuries
+        .get(century)
+        .sort((a, b) => a[0] - b[0])) {
         optionGroup.append(
-          new Option(`${decade}–${decade + 9} (${resultCountFormatter.format(value)})`, `d:${decade}`),
+          new Option(
+            `${decade}–${decade + 9} (${resultCountFormatter.format(value)})`,
+            `d:${decade}`,
+          ),
         );
       }
       refineYear.append(optionGroup);
     }
     if (yearCounts.get("u")) {
-      refineYear.append(new Option(`Uvisst årstal (${resultCountFormatter.format(yearCounts.get("u"))})`, "u"));
+      refineYear.append(
+        new Option(
+          `Uvisst årstal (${resultCountFormatter.format(yearCounts.get("u"))})`,
+          "u",
+        ),
+      );
     }
-    if ([...refineYear.options].some((option) => option.value === selectedYear)) {
+    if (
+      [...refineYear.options].some((option) => option.value === selectedYear)
+    ) {
       refineYear.value = selectedYear;
     } else if (selectedYear) {
       refineYear.add(new Option("Valt periode (0)", selectedYear));
@@ -518,21 +749,40 @@
     }
 
     const selectedCounty = placeSelect.value;
-    refineCounty.replaceChildren(new Option(`Alle fylke (${resultCountFormatter.format(total.county)})`, ""));
-    for (const [county, value] of [...countyCounts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "nn-NO"))) {
+    refineCounty.replaceChildren(
+      new Option(
+        `Alle fylke (${resultCountFormatter.format(total.county)})`,
+        "",
+      ),
+    );
+    for (const [county, value] of [...countyCounts].sort(
+      (a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "nn-NO"),
+    )) {
       if (county === "__NO_COUNTY__") continue;
-      refineCounty.add(new Option(`${county} (${resultCountFormatter.format(value)})`, county));
+      refineCounty.add(
+        new Option(`${county} (${resultCountFormatter.format(value)})`, county),
+      );
     }
     if (countyCounts.get("__NO_COUNTY__")) {
       refineCounty.add(
-        new Option(`Utan stad (${resultCountFormatter.format(countyCounts.get("__NO_COUNTY__"))})`, "__NO_COUNTY__"),
+        new Option(
+          `Utan stad (${resultCountFormatter.format(countyCounts.get("__NO_COUNTY__"))})`,
+          "__NO_COUNTY__",
+        ),
       );
     }
-    if (selectedCounty && ![...refineCounty.options].some((option) => option.value === selectedCounty)) {
+    if (
+      selectedCounty &&
+      ![...refineCounty.options].some(
+        (option) => option.value === selectedCounty,
+      )
+    ) {
       refineCounty.add(new Option(`${selectedCounty} (0)`, selectedCounty));
     }
     refineCounty.value = selectedCounty;
-    const active = Boolean(refineText.value || refineYear.value || placeSelect.value);
+    const active = Boolean(
+      refineText.value || refineYear.value || placeSelect.value,
+    );
     refineClear.hidden = !active;
     refineBar.classList.toggle("is-active", active);
   }
@@ -556,6 +806,7 @@
       browsePeriod ||
       browseCentury ||
       browseTitle ||
+      browseCollector ||
       browseUncertainDates,
     );
     home.classList.toggle("search-active", hasFilters);
@@ -596,6 +847,11 @@
       if (browseLetter && !recordTitleMatchesLetter(record, browseLetter))
         continue;
       if (browseTitle && !recordTitleCandidates(record).includes(browseTitle))
+        continue;
+      if (
+        browseCollector &&
+        !(collectorKeysByBin.get(record.bin) ?? []).includes(browseCollector)
+      )
         continue;
       if (
         browseCentury &&
@@ -640,15 +896,20 @@
       if (candidate.placeOk && candidate.textOk) {
         total.year += 1;
         if (!candidate.years.length) bump(yearCounts, "u");
-        const decades = new Set(candidate.years.map((year) => Math.floor(year / 10) * 10));
-        const centuriesSeen = new Set(candidate.years.map((year) => Math.floor(year / 100) * 100));
+        const decades = new Set(
+          candidate.years.map((year) => Math.floor(year / 10) * 10),
+        );
+        const centuriesSeen = new Set(
+          candidate.years.map((year) => Math.floor(year / 100) * 100),
+        );
         for (const decade of decades) bump(yearCounts, `d:${decade}`);
         for (const century of centuriesSeen) bump(yearCounts, `c:${century}`);
       }
       if (candidate.yearOk && candidate.textOk) {
         total.county += 1;
         if (!candidate.counties.length) bump(countyCounts, "__NO_COUNTY__");
-        for (const county of new Set(candidate.counties)) bump(countyCounts, county);
+        for (const county of new Set(candidate.counties))
+          bump(countyCounts, county);
       }
       if (candidate.placeOk && candidate.yearOk && candidate.textOk) {
         matches.push({ record: candidate.record, match: candidate.match });
@@ -679,10 +940,9 @@
       countWithNoun(matches.length, "oppskrift", "oppskrifter");
     if (!matches.length) {
       const emptyState = document.createElement("p");
-      emptyState.textContent =
-        candidates.length
-          ? "Ingen treff med desse avgrensingane. Prøv eit anna år, fylke eller filterord."
-          : "Ingen oppskrifter passar til søket. Endre søket eller juster avgrensingane.";
+      emptyState.textContent = candidates.length
+        ? "Ingen treff med desse avgrensingane. Prøv eit anna år, fylke eller filterord."
+        : "Ingen oppskrifter passar til søket. Endre søket eller juster avgrensingane.";
       resultList.append(emptyState);
       return;
     }
@@ -692,7 +952,10 @@
       group.className = "result-group";
       group.dataset.tsb = tsbCode;
       group.open = true;
-      group.style.setProperty("--enter-index", String(Math.min(resultList.childElementCount, 14)));
+      group.style.setProperty(
+        "--enter-index",
+        String(Math.min(resultList.childElementCount, 14)),
+      );
       const summary = document.createElement("summary");
       const titles = [
         ...new Set(groupMatches.map(({ record }) => displayTitle(record))),
@@ -785,6 +1048,7 @@
     browsePeriod = "";
     browseCentury = "";
     browseTitle = "";
+    browseCollector = "";
     browseUncertainDates = false;
     refineText.value = "";
     refineYear.value = "";
@@ -802,6 +1066,7 @@
       browsePeriod,
       browseCentury,
       browseTitle,
+      browseCollector,
       browseUncertainDates,
       homeScrollTop: home.scrollTop,
       resultsScrollTop: resultList.scrollTop,
@@ -838,6 +1103,7 @@
     browsePeriod = state.browsePeriod;
     browseCentury = state.browseCentury;
     browseTitle = state.browseTitle;
+    browseCollector = state.browseCollector ?? "";
     browseUncertainDates = state.browseUncertainDates;
     refineText.value = state.refineText ?? "";
     if (state.refineYear) refineYear.add(new Option("", state.refineYear));
@@ -848,7 +1114,9 @@
     for (const group of resultList.querySelectorAll(".result-group")) {
       group.open = !closedResultGroups.has(group.dataset.tsb);
     }
-    requestAnimationFrame(() => resultList.classList.remove("no-enter-animation"));
+    requestAnimationFrame(() =>
+      resultList.classList.remove("no-enter-animation"),
+    );
     window.show(state.pane);
 
     if (state.pane === "geography") {
@@ -965,6 +1233,7 @@
     browsePeriod = criteria.period || "";
     browseCentury = criteria.century || "";
     browseTitle = criteria.title || "";
+    browseCollector = criteria.collector || "";
     browseUncertainDates = Boolean(criteria.uncertainDates);
     document.getElementById("query").value = "";
     window.show("home");
@@ -974,7 +1243,33 @@
 
   let selectedMapRecord = null;
 
+  // Fullscreen reading of the ballad text itself.
+  const readingFullscreenExit = document.createElement("button");
+  readingFullscreenExit.type = "button";
+  readingFullscreenExit.className = "secondary reading-fullscreen-exit";
+  readingFullscreenExit.textContent = "Lukk fullskjerm";
+  readingFullscreenExit.addEventListener("click", () =>
+    setReadingFullscreen(false),
+  );
+  document.body.append(readingFullscreenExit);
+
+  function setReadingFullscreen(active) {
+    const wasActive = document.body.classList.contains("reading-fullscreen");
+    if (active === wasActive) return;
+    document.body.classList.toggle("reading-fullscreen", active);
+    const toggle = document.querySelector(
+      "#detail .tabs button[data-reading-fullscreen]",
+    );
+    toggle?.setAttribute("aria-pressed", String(active));
+    if (active) {
+      readingFullscreenExit.focus();
+    } else {
+      toggle?.focus();
+    }
+  }
+
   window.show = (name) => {
+    setReadingFullscreen(false);
     if (
       name === "geography" &&
       currentPane !== "geography" &&
@@ -1015,8 +1310,8 @@
     const summary = element("summary");
     summary.append(
       element("span", "footer-wordmark", "Balladearkivet"),
-      element("span", "footer-tagline", "Digital rekonstruksjon · under utvikling"),
-      element("span", "footer-toggle", "Om rekonstruksjonen"),
+      element("span", "footer-tagline", "· 2026"),
+      element("span", "footer-toggle", "Om denne sida"),
     );
     summary.lastChild.setAttribute("aria-hidden", "true");
 
@@ -1031,12 +1326,12 @@
       element(
         "p",
         "",
-        "Balladearkivet er modernisert for å halde tilfanget tilgjengeleg og leggje til rette for vidare arbeid. Kjeldetekstane står urørte; indeksering og geografisk kartlegging er under utvikling.",
+        "Balladearkivet er modernisert for å halde tilfanget tilgjengeleg og leggje til rette for vidare arbeid. Kjeldetekstane frå den gamle nettløysinga er bevart og i det lengste urørt i den nye framstillinga; indeksering og geografisk kartlegging er under utvikling.",
       ),
       element(
         "p",
         "",
-        "På sikt kan arkivet knytast til lydopptak, forteljingar, melodinotasjonar og anna relevant kjeldemateriale.",
+        "Vidare utvikling: Eg ser for meg at arkivet kunne utvidast med redaksjon og kuratert oppdatering likt SNL. Men då under offentleg kontroll På sikt kan arkivet knytast til lydopptak, forteljingar, melodinotasjonar og anna relevant kjeldemateriale.",
       ),
     );
     const statusFigure = element("p", "footer-figure");
@@ -1077,10 +1372,9 @@
   entrySection.setAttribute("aria-labelledby", "entryPointsTitle");
   const entryTitle = document.createElement("h2");
   entryTitle.id = "entryPointsTitle";
-  entryTitle.textContent = "Finn vegen inn i balladane";
+  entryTitle.textContent = "Arkivet for dei norske balladane";
   const entryIntro = document.createElement("p");
-  entryIntro.textContent =
-    `${resultCountFormatter.format(records.length)} balladeoppskrifter, skrivne ned frå 1500-talet og langt inn i 1900-talet. Start med ein sjanger, ein stad, ein tittel eller ei tid.`;
+  entryIntro.textContent = `${resultCountFormatter.format(records.length)} balladeoppskrifter, skrivne ned frå 1500-talet og langt inn i 1900-talet. Start med ein sjanger, ein stad, ein tittel eller ei tid.`;
   const entryGrid = document.createElement("div");
   entryGrid.className = "entry-grid";
 
@@ -1108,7 +1402,10 @@
     return button;
   }
 
-  const typeLinks = makeCard("Sjanger", "Frå naturmytiske balladar til skjemteviser.");
+  const typeLinks = makeCard(
+    "Sjanger",
+    "Frå naturmytiske balladar til skjemteviser.",
+  );
   const groups = [
     ["a", "Naturmytiske balladar"],
     ["b", "Legendeviser"],
@@ -1151,10 +1448,7 @@
     makeEntryButton("Opne kart og stadliste", () => openGeography()),
   );
 
-  const alphabetLinks = makeCard(
-    "Alfabetisk",
-    "Alle titlane, frå A til Å.",
-  );
+  const alphabetLinks = makeCard("Alfabetisk", "Alle titlane, frå A til Å.");
   const letterGroups = document.createElement("div");
   letterGroups.className = "browse-letter-groups";
   const titlesByLetter = new Map();
@@ -1223,6 +1517,7 @@
       allCriteria: baseCriteria,
       items,
       filterLabel: "Filtrer titlar",
+      itemNouns: ["tittel", "titlar"],
       layout: "titles",
     };
   }
@@ -1294,6 +1589,40 @@
       baseCriteria: { uncertainDates: true },
       scopeLabel: "utan søkbart årstal",
     });
+  }
+
+  function collectorDialogSpec() {
+    const items = [...collectorGroups.values()]
+      .sort(
+        (left, right) =>
+          right.count - left.count ||
+          left.label.localeCompare(right.label, "nn-NO"),
+      )
+      .map((group) => {
+        const variantForms = group.variants.filter(
+          (form) => form !== group.label,
+        );
+        const variants = variantForms.length
+          ? ` · skrivemåtar i kjelda: ${variantForms.slice(0, 6).join(" · ")}${variantForms.length > 6 ? " …" : ""}`
+          : "";
+        return {
+          label: group.label,
+          meta:
+            countWithNoun(group.count, "oppskrift", "oppskrifter") + variants,
+          criteria: { collector: group.key },
+        };
+      });
+    return {
+      kind: "collector",
+      key: "all",
+      title: "Innsamlarar",
+      description:
+        `${countWithNoun(items.length, "innsamlar", "innsamlarar")}, sorterte etter tal på oppskrifter. ` +
+        "Ulike skrivemåtar av same namn er grupperte for utforsking, og oppskrifter med fleire innsamlarar tel med under kvart namn; kvar oppskrift viser forma slik ho står i kjelda.",
+      items,
+      filterLabel: "Filtrer innsamlarar",
+      itemNouns: ["innsamlar", "innsamlarar"],
+    };
   }
 
   for (const letter of [..."ABCDEFGHIJKLMNOPQRSTUVWXYZÆØÅ", "#"]) {
@@ -1376,6 +1705,7 @@
       allCriteria: { century: String(century.start) },
       items,
       filterLabel: "Filtrer tiår",
+      itemNouns: ["tiår", "tiår"],
     };
   }
   for (const century of dateCenturies) {
@@ -1424,6 +1754,34 @@
   yearGroups.append(uncertainButton);
   yearLinks.append(yearGroups);
 
+  const collectorLinks = makeCard(
+    "Innsamlarar",
+    "Kven skreiv oppskriftene ned? Ulike skrivemåtar av same namn er grupperte.",
+  );
+  collectorLinks.parentElement.classList.add("entry-card-collectors");
+  const topCollectors = [...collectorGroups.values()]
+    .filter(
+      (group) =>
+        group.key !== UNKNOWN_COLLECTOR_KEY &&
+        group.key.startsWith("collector:name:"),
+    )
+    .sort((left, right) => right.count - left.count)
+    .slice(0, 5);
+  for (const group of topCollectors) {
+    collectorLinks.append(
+      makeEntryButton(
+        `${group.label} (${countWithNoun(group.count, "oppskrift", "oppskrifter")})`,
+        () => startBrowse({ collector: group.key }),
+      ),
+    );
+  }
+  const allCollectorsButton = makeEntryButton(
+    `Alle innsamlarane (${countWithNoun(collectorGroups.size, "namn", "namn")})`,
+    () => openBrowseDialog(collectorDialogSpec()),
+  );
+  allCollectorsButton.setAttribute("aria-haspopup", "dialog");
+  collectorLinks.append(allCollectorsButton);
+
   const browseDialog = document.createElement("dialog");
   browseDialog.className = "browse-dialog";
   document.body.append(browseDialog);
@@ -1435,6 +1793,7 @@
     if (kind === "group") return genreDialogSpec(key);
     if (kind === "period") return periodDialogSpec(key);
     if (kind === "uncertain") return uncertainDateDialogSpec();
+    if (kind === "collector") return collectorDialogSpec();
     if (kind === "centuryTitles") {
       const century = dateCenturies.find((item) => item.start === key);
       return century
@@ -1480,8 +1839,9 @@
     const all = document.createElement("button");
     all.type = "button";
     all.className = "primary";
-    all.textContent = spec.allLabel;
-    tools.append(filter, all);
+    all.textContent = spec.allLabel ?? "";
+    tools.append(filter);
+    if (spec.allLabel) tools.append(all);
     const status = document.createElement("p");
     status.className = "browse-dialog-status muted";
     status.setAttribute("aria-live", "polite");
@@ -1549,9 +1909,10 @@
         rows.push(listItem);
       }
       list.replaceChildren(...rows);
+      const [singular, plural] = spec.itemNouns ?? ["val", "val"];
       status.textContent = query
-        ? `${resultCountFormatter.format(visible.length)} av ${resultCountFormatter.format(spec.items.length)} viste`
-        : `${resultCountFormatter.format(spec.items.length)} val`;
+        ? `${resultCountFormatter.format(visible.length)} av ${countWithNoun(spec.items.length, singular, plural)} viste`
+        : "";
     };
     filter.addEventListener("input", renderItems);
     filter.addEventListener("keydown", (event) => {
@@ -1709,6 +2070,7 @@
       .map((record) => record.bin),
   );
   const recordsWithoutMapMatch = uniqueRecordBins.size - mappedRecordBins.size;
+  const uncertainAreaRecordCount = records.filter(recordAreaUncertain).length;
   const mapCoveragePercent = (count) =>
     new Intl.NumberFormat(["nn-NO", "nb-NO"], {
       style: "percent",
@@ -1718,7 +2080,8 @@
     `${resultCountFormatter.format(mappedRecordBins.size)} av ` +
     `${resultCountFormatter.format(uniqueRecordBins.size)} oppskrifter ` +
     `(${mapCoveragePercent(mappedRecordBins.size)}) har fått ein stad på kartet. ` +
-    "Koplingane er gjort automatisk og er enno ikkje kontrollerte, så bruk kartet varsamt – det manglar framleis mykje.";
+    "Koplingane er gjort automatisk og er enno ikkje kontrollerte, så bruk kartet varsamt – det manglar framleis mykje. " +
+    `${resultCountFormatter.format(uncertainAreaRecordCount)} av koplingane byggjer på usikre kjeldeformer (spørsmålsteikn, «truleg», «eller») og er merkte som usikre.`;
   homeGeographyCoverage.textContent = coverageText;
   geographyCoverage.textContent = coverageText;
   const recordList = geography.querySelector("#placeRecords");
@@ -1800,6 +2163,10 @@
     } else if (recordArea(record)) {
       const area = recordArea(record);
       message = `Automatisk område: ${area.label} (${areaLevelNames[area.level]}) · kjelda seier «${record.place}».`;
+      if (recordAreaUncertain(record)) {
+        message +=
+          " Plasseringa byggjer på ei usikker kjeldeform – ver særleg varsam med den geografiske koplinga utan nærare undersøking.";
+      }
     } else if (!record.geographyMatches?.[0]) {
       message = `Kjeldestad: ${record.place || "ikkje oppgjeven"}. Ingen automatisk kartkopling er tilgjengeleg.`;
     } else {
@@ -1935,6 +2302,23 @@
           .join(", ") +
         (sourceForms.length > 12 ? " …" : "");
       placeVariants.append(description);
+      const uncertainForms = sourceForms.filter(
+        (form) => areaIndex.placeAreas?.[form]?.uncertain,
+      );
+      if (uncertainForms.length) {
+        const caution = document.createElement("li");
+        caution.className = "place-area-description place-area-caution";
+        caution.textContent =
+          `${countWithNoun(uncertainForms.length, "kjeldeform", "kjeldeformer")} ` +
+          "er plasserte her på usikkert kjeldegrunnlag (spørsmålsteikn, «truleg» eller alternative stader i kjelda): " +
+          uncertainForms
+            .slice(0, 8)
+            .map((form) => `«${form}»`)
+            .join(", ") +
+          (uncertainForms.length > 8 ? " …" : "") +
+          ". Ver særleg varsam med desse koplingane utan nærare undersøking.";
+        placeVariants.append(caution);
+      }
     }
     for (const record of place.records) {
       const item = document.createElement("li");
@@ -1949,7 +2333,9 @@
       binText.textContent = `BIN ${record.bin}`;
       const rawPlace = document.createElement("small");
       rawPlace.className = "source-place-value";
-      rawPlace.textContent = `Stad i kjelda: ${record.place}`;
+      rawPlace.textContent =
+        `Stad i kjelda: ${record.place}` +
+        (recordAreaUncertain(record) ? " · usikker kartkopling" : "");
       button.append(titleText, binText, rawPlace);
       button.addEventListener("click", () => window.openRecord(record));
       item.append(button);
@@ -2504,7 +2890,13 @@
             const heading = document.createElement("strong");
             heading.textContent = place.label;
             const description = document.createElement("p");
-            description.textContent = `${detailText} · ${countWithNoun(place.records.length, "oppskrift", "oppskrifter")}`;
+            const uncertainInPlace =
+              place.records.filter(recordAreaUncertain).length;
+            description.textContent =
+              `${detailText} · ${countWithNoun(place.records.length, "oppskrift", "oppskrifter")}` +
+              (uncertainInPlace
+                ? ` · ${countWithNoun(uncertainInPlace, "usikker kopling", "usikre koplingar")}`
+                : "");
             const listLink = document.createElement("button");
             listLink.type = "button";
             listLink.className = "primary";
@@ -2701,7 +3093,7 @@
     heading.textContent = "Om arkivet";
     const status = document.createElement("p");
     status.textContent =
-      "Dette er ei moderne rekonstruksjon av Balladearkivet frå 1997. Kjeldearkivet er bevart uendra; den moderne tekstvisinga og geografiske registeret vert bygde ut stegvis og må kontrollerast mot originalane.";
+      "Dette er ei moderne rekonstruksjon av Balladearkivet frå 1997. Diverre er denne nettsida førebels teke vekk frå nettet då ingen ville børe ansvar for ho lenger. Kjeldearkivet for denne sida er av design bevart uendra; den moderne tekstvisinga og geografiske registeret har vorte bygd ut stegvis og må kontrollerast mot originalane.";
     const rights = document.createElement("p");
     rights.textContent = `Den moderne visinga har ${new Intl.NumberFormat(["nn-NO", "nb-NO"]).format(records.length)} indekserte oppskrifter og lenkjer til det bevarte originalarkivet. Historiske krediteringar vert attgjevne som historiske opplysningar, ikkje som påstand om noverande ansvar.`;
     const tradition = document.createElement("p");
@@ -2908,6 +3300,42 @@
     const panes = document.createElement("div");
     panes.className = "comparison-panes";
 
+    // On narrow screens the two panes become tabs instead of columns.
+    const paneTabs = document.createElement("div");
+    paneTabs.className = "comparison-pane-tabs";
+    paneTabs.setAttribute("role", "tablist");
+    paneTabs.setAttribute("aria-label", "Vel kva oppskrift som skal visast");
+    let activePaneIndex = 0;
+    const paneTabButtons = [0, 1].map((index) => {
+      const tab = document.createElement("button");
+      tab.type = "button";
+      tab.className = "comparison-pane-tab";
+      tab.setAttribute("role", "tab");
+      tab.addEventListener("click", () => {
+        activePaneIndex = index;
+        applyActivePane();
+      });
+      paneTabs.append(tab);
+      return tab;
+    });
+    function applyActivePane() {
+      [...panes.children].forEach((pane, index) =>
+        pane.classList.toggle(
+          "comparison-pane-active",
+          index === activePaneIndex,
+        ),
+      );
+      selectors.forEach((selector, index) =>
+        selector.panel.classList.toggle(
+          "comparison-pane-active",
+          index === activePaneIndex,
+        ),
+      );
+      paneTabButtons.forEach((tab, index) =>
+        tab.setAttribute("aria-selected", String(index === activePaneIndex)),
+      );
+    }
+
     const sameType = records.find(
       (candidate) => candidate.id === record.id && candidate.bin !== record.bin,
     );
@@ -2923,8 +3351,10 @@
 
     renderPanes = () => {
       panes.replaceChildren();
-      for (const selector of selectors) {
+      selectors.forEach((selector, index) => {
         const candidate = selector.record;
+        paneTabButtons[index].textContent =
+          `${displayTitle(candidate).split("\n")[0]} · BIN ${candidate.bin}`;
         const article = document.createElement("article");
         article.className = "comparison-pane";
         const title = document.createElement("h3");
@@ -2953,14 +3383,15 @@
         const citationSummary = document.createElement("summary");
         citationSummary.textContent = "Kjelde og fullstendige merknader";
         const citationText = document.createElement("p");
-        citationText.textContent = `${candidate.signature || "Signatur ikkje oppgjeven"}\n${candidate.note || "Ingen ekstra merknad oppgjeven"}`;
+        citationText.textContent = `${candidate.signature || "Signatur ikkje oppgjeven"}\n${(candidate.note ?? "").trim() || "Ingen ekstra merknad oppgjeven"}`;
         citation.append(citationSummary, citationText);
         article.append(citation);
         panes.append(article);
-      }
+      });
+      applyActivePane();
     };
     renderPanes();
-    comparisonDialog.append(dialogHeader, intro, controls, panes);
+    comparisonDialog.append(dialogHeader, intro, controls, paneTabs, panes);
     comparisonDialog.showModal();
   }
 
@@ -2994,10 +3425,7 @@
         lines.textContent = displayStanzaText(row);
       });
       const versionStatus = detail.querySelector("p.muted");
-      if (versionStatus) {
-        versionStatus.textContent =
-          "Importert arkivversjon · kjeldeteksten er ikkje redaksjonelt endra i denne visinga.";
-      }
+      versionStatus?.remove();
       const detailTitle = detail.querySelector("h1");
       if (detailTitle) {
         detailTitle.textContent = displayTitle(record);
@@ -3049,6 +3477,17 @@
       printButton.textContent = "Skriv ut / lag PDF";
       printButton.addEventListener("click", () => window.print());
       tabs.append(printButton);
+
+      const fullscreenButton = document.createElement("button");
+      fullscreenButton.className = "secondary";
+      fullscreenButton.type = "button";
+      fullscreenButton.dataset.readingFullscreen = "true";
+      fullscreenButton.textContent = "Fullskjerm-lesing";
+      fullscreenButton.setAttribute("aria-pressed", "false");
+      fullscreenButton.addEventListener("click", () =>
+        setReadingFullscreen(true),
+      );
+      tabs.append(fullscreenButton);
 
       if (record.place) {
         const mapButton = document.createElement("button");
@@ -3107,6 +3546,18 @@
         description.textContent = value;
         definitionList.append(term, description);
       }
+      const recordAreaMatch = recordArea(record);
+      if (recordAreaMatch) {
+        const term = document.createElement("dt");
+        term.textContent = "Automatisk kartkopling";
+        const description = document.createElement("dd");
+        description.textContent =
+          `${recordAreaMatch.label} (${areaLevelNames[recordAreaMatch.level]})` +
+          (recordAreaUncertain(record)
+            ? " · plassert på usikkert kjeldegrunnlag – ver særleg varsam med den geografiske koplinga utan nærare undersøking"
+            : " · automatisk, ikkje fagleg kontrollert");
+        definitionList.append(term, description);
+      }
       const copy = document.createElement("button");
       copy.className = "secondary";
       copy.type = "button";
@@ -3130,7 +3581,7 @@
       const noteText = document.createElement("div");
       noteText.className = "noteText";
       noteText.textContent =
-        record.note || "Ingen ekstra opplysningar oppgjevne.";
+        (record.note ?? "").trim() || "Ingen ekstra opplysningar oppgjevne.";
       noteDetails.append(noteSummary, noteText);
 
       const fileDetails = document.createElement("details");
@@ -3229,7 +3680,8 @@
     const text = document.createElement("textarea");
     text.id = "feedbackText";
     text.rows = 6;
-    text.placeholder = "Skildr feilen, kva som manglar, eller kjelda for ei retting.";
+    text.placeholder =
+      "Skildr feilen, kva som manglar, eller kjelda for ei retting.";
     const note = document.createElement("p");
     note.className = "muted";
     note.textContent =
@@ -3243,8 +3695,7 @@
         ? `Balladearkivet: BIN ${record.bin} (${record.id.toUpperCase()})`
         : "Balladearkivet: melding";
       const body = `${scope.textContent}\n\n${text.value}`;
-      window.location.href =
-        `mailto:post@lurenstudio.no?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      window.location.href = `mailto:post@lurenstudio.no?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
       feedbackDialog.close();
     });
     const form = document.createElement("div");
@@ -3260,7 +3711,13 @@
     if (event.key !== "Escape" || event.defaultPrevented) return;
     const openDialogs = [...document.querySelectorAll("dialog[open]")];
     const topDialog = openDialogs.at(-1);
-    if (!topDialog) return;
+    if (!topDialog) {
+      if (document.body.classList.contains("reading-fullscreen")) {
+        event.preventDefault();
+        setReadingFullscreen(false);
+      }
+      return;
+    }
     const field = event.target;
     if (
       field instanceof HTMLInputElement &&

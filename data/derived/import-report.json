@@ -13,16 +13,15 @@
   },
   "issues": {
     "empty-title": 32,
-    "parser:fnote: unclosed-tags:HTML": 3714,
-    "parser:fnote: unmatched-end-tags:1": 27,
+    "parser:fnote: unmatched-end-tags:1": 14,
     "parser:fnote: unmatched-end-tags:19": 1,
-    "parser:fnote: unmatched-end-tags:2": 13,
-    "parser:fnote: unmatched-end-tags:5": 1,
-    "parser:main: unclosed-tags:HTML": 3714,
-    "parser:main: unmatched-end-tags:1": 25,
+    "parser:fnote: unmatched-end-tags:2": 11,
+    "parser:main: unmatched-end-tags:1": 12,
     "parser:main: unmatched-end-tags:19": 1,
-    "parser:main: unmatched-end-tags:2": 13,
-    "parser:main: unmatched-end-tags:5": 1
+    "parser:main: unmatched-end-tags:2": 11,
+    "repaired-markup:malformed-end-tag": 7448,
+    "repaired-markup:malformed-start-tag": 44,
+    "repaired-markup:stray-less-than": 12
   },
   "listing_indexes": {
     "listing_file_count": 1650,
@@ -30,12 +29,17 @@
     "unresolved_variant_link_samples": [],
     "variant_link_count": 24297
   },
+  "markup_repair_counts": {
+    "malformed-end-tag": 7448,
+    "malformed-start-tag": 44,
+    "stray-less-than": 12
+  },
   "pair_pre_table_mismatch_count": 0,
   "paired_fnote_count": 3714,
-  "parser_version": "3",
+  "parser_version": "5",
   "quality_counts": {
     "empty_title": 32,
-    "missing_or_empty_collector": 2,
+    "missing_or_empty_collector": 1,
     "missing_or_empty_date": 11,
     "missing_or_empty_place": 9,
     "missing_or_empty_source_person": 18,
@@ -52,15 +56,8 @@
   "unique_bin_count": 3714,
   "unique_tsb_count": 239,
   "unknown_tag_counts": {
-    "GUNNAR": 1,
-    "IDDAN": 1,
-    "JULANDS": 1,
-    "KÚNG": 1,
-    "NFS": 1,
     "NOTE": 2,
-    "SOPHUS": 1,
-    "TEKST": 1,
-    "UKJENT": 1
+    "TEKST": 1
   },
   "variant_count": 3714
 }

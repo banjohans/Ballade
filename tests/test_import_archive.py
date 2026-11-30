@@ -96,7 +96,7 @@ class ImportArchiveTests(unittest.TestCase):
         self.assertIn("Fyrste line\nAndre & line", record["rows"][0]["text"])
         self.assertEqual(record["signature"], "NFS test 1")
         self.assertEqual(record["originalTitle"], "Ridder Stig.")
-        self.assertIn("Ekstra opplysninger", record["note"])
+        self.assertIn("Ekstra opplysninger\n", record["note"])
         self.assertEqual(len(record["sourceAssets"]), 2)
         self.assertEqual(len(record["listAssertions"]), 1)
         self.assertEqual(report["variant_count"], 1)
@@ -155,6 +155,52 @@ class ImportArchiveTests(unittest.TestCase):
         cell = descendants(parsed, "TD")[0]
         self.assertEqual(text_content(cell), "  Første\n\n siste  ")
         self.assertEqual(display_text_content(cell), "Første\nsiste")
+
+    def test_malformed_archive_tags_are_removed_from_text_and_logged(self):
+        source = (
+            "<TD><NAMN>Veneros' /NAMN>han tener<BR>"
+            "<NAMN>David /NAMN> saa<BR>"
+            "i NAMN>Samsøy</NAMN> -<BR>"
+            "<BR> < NAMN>Kaare´</NAMN> fe<BR>"
+            "dei <NAMN> <Julands/NAMN> Hestanne<BR>"
+            "<Kúng Nikelús går<BR>i vintranne<BR>"
+            "dei tore->/REFRENG></TD>"
+        )
+        parser = SourceHtmlParser(source)
+        cell = descendants(parser.parse(), "TD")[0]
+
+        self.assertEqual(
+            display_text_content(cell),
+            "Veneros' han tener\nDavid saa\ni Samsøy -\n\nKaare´ fe\n"
+            "dei Julands Hestanne\nKúng Nikelús går\ni vintranne\ndei tore-",
+        )
+        self.assertEqual(
+            [text_content(node) for node in descendants(cell, "NAMN")],
+            ["Veneros' ", "David", "Samsøy", "Kaare´", " Julands"],
+        )
+        self.assertEqual(parser.unmatched_end_tags, ["REFRENG"])
+        for repair in parser.markup_repairs:
+            offset = repair["offset"]
+            self.assertEqual(
+                source[offset : offset + len(repair["sourceText"])],
+                repair["sourceText"],
+            )
+        self.assertEqual(
+            [repair["kind"] for repair in parser.markup_repairs].count(
+                "stray-less-than"
+            ),
+            2,
+        )
+        self.assertEqual(
+            SourceHtmlParser("<TEKST>x</TEKST>").parse().children[0].tag, "TEKST"
+        )
+        tail = SourceHtmlParser("<HTML><BODY>Note.\r\n</BODY>\r\n</HTML\r\n")
+        tail.parse()
+        self.assertEqual(
+            [(repair["kind"], repair["tag"]) for repair in tail.markup_repairs],
+            [("malformed-end-tag", "HTML")],
+        )
+        self.assertEqual([node.tag for node in tail.stack[1:]], [])
 
     def test_build_output_is_deterministic(self):
         first, _ = build_archive_index(

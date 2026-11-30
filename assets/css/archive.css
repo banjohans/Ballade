@@ -816,6 +816,34 @@
   margin-bottom: 10px;
 }
 
+/* Pane tabs replace the side-by-side columns on narrow screens. */
+.comparison-pane-tabs {
+  display: none;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.comparison-pane-tab {
+  min-width: 0;
+  padding: 9px 10px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.comparison-pane-tab[aria-selected="true"] {
+  border-color: var(--green);
+  background: var(--green);
+  color: #fff;
+}
+
 .comparison-selector {
   min-width: 0;
   display: grid;
@@ -961,6 +989,39 @@
   margin-top: 8px;
 }
 
+/* Fullscreen reading of the ballad text. */
+.reading-fullscreen-exit {
+  display: none;
+}
+
+body.reading-fullscreen .reading-fullscreen-exit {
+  display: block;
+  position: fixed;
+  top: calc(10px + env(safe-area-inset-top));
+  right: 14px;
+  z-index: 41;
+  background: #fff;
+  box-shadow: 0 8px 24px #10231e2e;
+}
+
+body.reading-fullscreen #detail .reading {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  max-width: none;
+  margin: 0;
+  padding: 30px clamp(18px, 10vw, 220px)
+    calc(60px + env(safe-area-inset-bottom));
+  overflow: auto;
+  border: 0;
+  border-radius: 0;
+  background: var(--white);
+}
+
+body.reading-fullscreen #detail .reading .verse .lines {
+  font-size: clamp(18px, 2.2vw, 21px);
+}
+
 @media (max-width: 760px) {
   .archive-app .head {
     min-height: 52px;
@@ -1024,7 +1085,9 @@
   }
 
   .archive-app .detail {
+    display: block;
     overflow: auto;
+    padding-bottom: calc(26px + env(safe-area-inset-bottom));
   }
 
   .entry-grid {
@@ -1035,10 +1098,24 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
+  /* Let the whole record page scroll as one column so nothing at the
+     bottom ends up trapped behind nested scroll areas. */
   .archive-app .detailgrid {
+    display: block;
     height: auto;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(220px, 1fr) auto;
+  }
+
+  .archive-app .reading,
+  .archive-app .detailgrid > aside {
+    overflow: visible;
+  }
+
+  .archive-app .detailgrid > aside {
+    margin-top: 14px;
+  }
+
+  .archive-app .reading {
+    padding: 14px 16px;
   }
 
   @media (max-width: 420px) {
@@ -1052,11 +1129,12 @@
   }
 
   .archive-app .detailgrid > aside {
-    max-height: 30dvh;
+    max-height: none;
   }
 
   .archive-app .geography {
     overflow: auto;
+    padding-bottom: calc(26px + env(safe-area-inset-bottom));
   }
 
   .archive-app .geography-grid {
@@ -1074,17 +1152,32 @@
   }
 
   .comparison-dialog {
-    height: 92dvh;
-    padding: 16px;
+    width: calc(100vw - 12px);
+    height: calc(100dvh - 12px);
+    padding: 14px 14px calc(14px + env(safe-area-inset-bottom));
+  }
+
+  .comparison-pane-tabs {
+    display: grid;
   }
 
   .comparison-controls {
     grid-template-columns: 1fr;
+    margin-bottom: 8px;
+  }
+
+  /* Only the selector and pane for the active tab are shown on mobile. */
+  .comparison-selector:not(.comparison-pane-active) {
+    display: none;
   }
 
   .comparison-dialog > .comparison-panes {
-    grid-template-columns: 1fr;
-    grid-template-rows: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .comparison-pane:not(.comparison-pane-active) {
+    display: none;
   }
 
   .comparison-pane {
@@ -1653,13 +1746,14 @@
 }
 
 .browse-dialog > p {
-  margin: 0 0 10px;
+  margin: 0 0 14px;
+  max-width: 75ch;
 }
 
 .browse-dialog-tools {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 10px;
 }
 
 .browse-dialog-tools input {
@@ -1672,7 +1766,8 @@
 }
 
 .browse-dialog-status {
-  margin: 8px 0 4px;
+  min-height: 1.3em;
+  margin: 10px 2px 8px;
   font-size: 12px;
 }
 
@@ -1729,6 +1824,7 @@
 
   .browse-dialog > .browse-dialog-list {
     grid-template-columns: minmax(0, 1fr);
+    padding-bottom: calc(26px + env(safe-area-inset-bottom));
   }
 
   .browse-letter-groups {
@@ -1752,6 +1848,16 @@
   padding: 6px 4px 10px;
   font-size: 12px;
   border-bottom: 1px solid var(--border);
+}
+
+.place-variants .place-area-caution {
+  padding: 7px 10px;
+  margin: 6px 0;
+  border-left: 3px solid var(--gold, #946d37);
+  border-bottom: 0;
+  background: #f4eddb;
+  color: #584720;
+  font-size: 12px;
 }
 
 .map-feature-popup p {
@@ -2396,6 +2502,8 @@
   .footer-body {
     grid-template-columns: 1fr;
     max-height: 55dvh;
+    overflow: auto;
+    overscroll-behavior: contain;
   }
 
   .footer-column + .footer-column {
@@ -2506,6 +2614,15 @@
 
   .refine-bar .refine-clear {
     grid-column: 1 / -1;
+  }
+
+  #results {
+    padding-bottom: calc(30px + env(safe-area-inset-bottom));
+  }
+
+  .archive-app .classic-archive,
+  .archive-app #about {
+    padding-bottom: calc(26px + env(safe-area-inset-bottom));
   }
 }
 

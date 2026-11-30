@@ -141,9 +141,81 @@ def resolve_place(
     raw_place: str,
     municipalities: dict[str, list[dict[str, str]]],
 ) -> dict[str, Any] | None:
-    """Return the most specific explicitly named area, or None."""
-    if not raw_place.strip() or UNCERTAIN.search(raw_place):
+    """Return the most specific explicitly named area, or None.
+
+    Uncertain source forms (question marks, «truleg», alternatives with
+    «eller»/«/») are resolved tentatively: the assignment carries
+    ``uncertain: True`` plus the qualifiers found, and alternatives are only
+    placed when they agree, or narrowed to a shared county. The raw source
+    form is never changed.
+    """
+    if not raw_place.strip():
         return None
+    if UNCERTAIN.search(raw_place):
+        return _resolve_uncertain(raw_place, municipalities)
+    return _resolve_certain(raw_place, municipalities)
+
+
+def _resolve_uncertain(
+    raw_place: str,
+    municipalities: dict[str, list[dict[str, str]]],
+) -> dict[str, Any] | None:
+    qualifiers = sorted(
+        {match.group(0).strip().casefold() or "?" for match in UNCERTAIN.finditer(raw_place)}
+    )
+    cleaned = re.sub(r"\(\?\)|\?", " ", raw_place)
+    cleaned = re.sub(r"\b(?:truleg|trolig|evt\.)\s*", " ", cleaned, flags=re.IGNORECASE)
+    fragments = [
+        fragment
+        for fragment in re.split(
+            r"\s*/\s*|\beller\b|\bel\.(?=\s)|\bel\b", cleaned, flags=re.IGNORECASE
+        )
+        if source_terms(fragment)
+    ]
+    if not fragments:
+        return None
+    # Alternatives inherit county context named anywhere in the full value.
+    county_terms = [
+        term for term in source_terms(cleaned) if term in COUNTY_ALIASES
+    ]
+    resolved = []
+    for fragment in fragments:
+        fragment_terms = source_terms(fragment)
+        missing = [term for term in county_terms if term not in fragment_terms]
+        candidate = _resolve_certain(
+            fragment + "".join(f", {term}" for term in missing), municipalities
+        )
+        if candidate is None:
+            # An unresolvable alternative could lie anywhere: stay unplaced.
+            return None
+        resolved.append(candidate)
+    distinct = {(entry["level"], entry["name"]) for entry in resolved}
+    if len(distinct) == 1:
+        assignment = resolved[0]
+    else:
+        counties = {entry["county"] for entry in resolved}
+        if len(counties) != 1 or not next(iter(counties)):
+            return None
+        county = next(iter(counties))
+        assignment = {
+            "level": "county",
+            "name": county,
+            "county": county,
+            "sourceTerm": next(
+                (term for term in county_terms if COUNTY_ALIASES.get(term) == county),
+                county.casefold(),
+            ),
+            "method": "uncertain-alternatives-share-county",
+        }
+    assignment["uncertain"] = True
+    assignment["qualifiers"] = qualifiers
+    return assignment
+
+
+def _resolve_certain(
+    raw_place: str,
+    municipalities: dict[str, list[dict[str, str]]],
+) -> dict[str, Any] | None:
     terms = source_terms(raw_place)
 
     def known(term: str) -> bool:
@@ -383,6 +455,10 @@ def build(tolerance: float) -> dict[str, Any]:
             }
 
     mapped_records = sum(1 for record in records if record.get("place") in place_areas)
+    uncertain_places = [raw for raw, entry in place_areas.items() if entry.get("uncertain")]
+    uncertain_records = sum(
+        1 for record in records if record.get("place") in set(uncertain_places)
+    )
     report = {
         "generatedAt": datetime.now(timezone.utc).isoformat(),
         "attribution": ATTRIBUTION,
@@ -391,12 +467,17 @@ def build(tolerance: float) -> dict[str, Any]:
         "policy": (
             "Most specific area explicitly named in the source place value. Former "
             "names need matching county context; regions are unions of listed "
-            "current municipalities. Uncertain or conflicting values stay unplaced."
+            "current municipalities. Uncertain forms (?, truleg, eller, /) are "
+            "placed tentatively and flagged uncertain only when the alternatives "
+            "agree or share a county; conflicting values stay unplaced."
         ),
         "simplificationToleranceDegrees": tolerance,
         "rawDistinctPlaceCount": len(raw_places),
         "areaLinkedPlaceCount": len(place_areas),
         "areaLinkedRecordCount": mapped_records,
+        "uncertainPlaceCount": len(uncertain_places),
+        "uncertainRecordCount": uncertain_records,
+        "uncertainPlaces": sorted(uncertain_places),
         "recordCount": len(records),
         "areaCount": len(areas),
         "unresolved": unresolved,

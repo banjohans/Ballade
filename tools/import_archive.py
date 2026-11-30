@@ -20,7 +20,7 @@ from pathlib import Path, PurePosixPath
 from urllib.parse import unquote, urlsplit
 
 
-PARSER_VERSION = "3"
+PARSER_VERSION = "5"
 ARCHIVE_ROOT = "balladearkivet"
 VARIANT_PATTERN = re.compile(
     r"^tekster_html/(?P<group>[a-f])/(?P<tsb>[a-f]\d+[a-z]?)_(?P<sequence>\d+)\.html$",
@@ -77,6 +77,15 @@ VOID_TAGS = {
     "TRACK",
     "WBR",
 }
+KNOWN_TAGS = STANDARD_TAGS | CUSTOM_TAGS
+# Mistyped archive tags such as "/NAMN>", "NAMN>", ">NAMN>" or "< NAMN>" that an
+# HTML parser reads as plain text. Only exact upper-case archive tag names match.
+MALFORMED_TAG_FRAGMENT_PATTERN = re.compile(
+    r"(?P<space>[ \t])?(?P<fragment>(?:<\s*|>)?(?P<closing>/)?(?P<tag>"
+    + "|".join(sorted(CUSTOM_TAGS, key=len, reverse=True))
+    + r")>|<(?P<closing2>/)(?P<tag2>HTML|BODY)\b(?!\s*>))"
+)
+WELL_FORMED_BARE_START_TAG_PATTERN = re.compile(r"<[A-Za-z][A-Za-z0-9]*\s*>")
 ENCODING_OVERRIDES = {
     f"{ARCHIVE_ROOT}/om_ballpro/balpro.html": "windows-1252",
     f"{ARCHIVE_ROOT}/ballader_om_ball_eng/om_ballader_eng.html": "windows-1252",
@@ -94,8 +103,59 @@ class HtmlNode:
     end_offset: int | None = None
 
 
+def _line_offsets(text: str) -> list[int]:
+    return [0, *(match.end() for match in re.finditer("\n", text))]
+
+
+class _ForwardingParser(HTMLParser):
+    """Re-tokenises text swallowed by a bogus start tag into the outer parser."""
+
+    def __init__(self, outer: SourceHtmlParser, text: str, base_offset: int) -> None:
+        super().__init__(convert_charrefs=False)
+        self.outer = outer
+        self.base_offset = base_offset
+        self.line_offsets = _line_offsets(text)
+
+    def _forward(self, method, *args) -> None:
+        line, column = self.getpos()
+        local = self.line_offsets[min(line - 1, len(self.line_offsets) - 1)] + column
+        previous = self.outer.offset_override
+        self.outer.offset_override = self.base_offset + local
+        try:
+            method(*args)
+        finally:
+            self.outer.offset_override = previous
+
+    def handle_starttag(self, tag, attrs):
+        self._forward(self.outer.handle_starttag, tag, attrs, self.get_starttag_text())
+
+    def handle_startendtag(self, tag, attrs):
+        self._forward(
+            self.outer.handle_startendtag, tag, attrs, self.get_starttag_text()
+        )
+
+    def handle_endtag(self, tag):
+        self._forward(self.outer.handle_endtag, tag)
+
+    def handle_data(self, data):
+        self._forward(self.outer.handle_data, data)
+
+    def handle_entityref(self, name):
+        self._forward(self.outer.handle_entityref, name)
+
+    def handle_charref(self, name):
+        self._forward(self.outer.handle_charref, name)
+
+
 class SourceHtmlParser(HTMLParser):
-    """Tolerant token tree that keeps text order and character offsets."""
+    """Tolerant token tree that keeps text order and character offsets.
+
+    Mistyped archive tags that would otherwise leak into derived text (for
+    example ``Veneros' /NAMN>han``) or swallow text into a bogus start tag (for
+    example ``<Julands/NAMN>``) are repaired in the derived tree only. Every
+    repair is logged in ``markup_repairs`` with its exact source text and
+    offset; the source string itself is never modified.
+    """
 
     def __init__(self, source: str) -> None:
         super().__init__(convert_charrefs=False)
@@ -103,14 +163,66 @@ class SourceHtmlParser(HTMLParser):
         self.root = HtmlNode("#DOCUMENT", {})
         self.stack = [self.root]
         self.unmatched_end_tags: list[str] = []
-        self.line_offsets = [0]
-        self.line_offsets.extend(
-            match.end() for match in re.finditer("\n", source)
-        )
+        self.markup_repairs: list[dict[str, object]] = []
+        self.offset_override: int | None = None
+        self.line_offsets = _line_offsets(source)
+        self._pending_text: list[str] = []
+        self._pending_offset = 0
 
     def _offset(self) -> int:
+        if self.offset_override is not None:
+            return self.offset_override
         line, column = self.getpos()
         return self.line_offsets[min(line - 1, len(self.line_offsets) - 1)] + column
+
+    def _flush_text(self) -> None:
+        if not self._pending_text:
+            return
+        text = "".join(self._pending_text)
+        self._pending_text = []
+        cursor = self._pending_offset
+        position = 0
+        for match in MALFORMED_TAG_FRAGMENT_PATTERN.finditer(text):
+            following = text[match.end() : match.end() + 1]
+            drop_space = bool(match.group("space")) and (
+                not following or not following.isalnum()
+            )
+            removed_start = match.start() if drop_space else match.start("fragment")
+            removed = text[removed_start : match.end()]
+            if removed_start > position:
+                self.stack[-1].children.append(text[position:removed_start])
+            position = match.end()
+            found = self.source.find(removed, cursor)
+            offset = found if found >= 0 else None
+            if found >= 0:
+                cursor = found + len(removed)
+            tag = match.group("tag") or match.group("tag2")
+            closing = bool(match.group("closing") or match.group("closing2"))
+            self.markup_repairs.append(
+                {
+                    "kind": "malformed-end-tag" if closing else "malformed-start-tag",
+                    "tag": tag,
+                    "sourceText": removed,
+                    "offset": offset,
+                }
+            )
+            if closing:
+                self._close(tag, offset + len(removed) if offset is not None else None)
+            else:
+                node = HtmlNode(tag, {}, start_offset=offset)
+                self.stack[-1].children.append(node)
+                self.stack.append(node)
+        if position < len(text):
+            self.stack[-1].children.append(text[position:])
+
+    def _close(self, tag: str, end_offset: int | None) -> None:
+        for index in range(len(self.stack) - 1, 0, -1):
+            node = self.stack[index]
+            if node.tag == tag:
+                node.end_offset = end_offset
+                del self.stack[index:]
+                return
+        self.unmatched_end_tags.append(tag)
 
     def _append_node(
         self, tag: str, attrs: list[tuple[str, str | None]], push: bool
@@ -124,41 +236,66 @@ class SourceHtmlParser(HTMLParser):
         if push and node.tag not in VOID_TAGS:
             self.stack.append(node)
 
+    def _recover_bogus_start_tag(self, tag: str, raw: str | None) -> bool:
+        """Treat ``<Text…>`` with an unknown, malformed tag as stray ``<`` + text."""
+        if raw is None or tag.upper() in KNOWN_TAGS:
+            return False
+        if WELL_FORMED_BARE_START_TAG_PATTERN.fullmatch(raw):
+            return False
+        offset = self._offset()
+        self.markup_repairs.append(
+            {
+                "kind": "stray-less-than",
+                "tag": None,
+                "sourceText": "<",
+                "offset": offset,
+            }
+        )
+        forwarder = _ForwardingParser(self, raw[1:], offset + 1)
+        forwarder.feed(raw[1:])
+        forwarder.close()
+        return True
+
     def handle_starttag(
-        self, tag: str, attrs: list[tuple[str, str | None]]
+        self, tag: str, attrs: list[tuple[str, str | None]], raw: str | None = None
     ) -> None:
+        self._flush_text()
+        if self._recover_bogus_start_tag(tag, raw or self.get_starttag_text()):
+            return
         self._append_node(tag, attrs, push=True)
 
     def handle_startendtag(
-        self, tag: str, attrs: list[tuple[str, str | None]]
+        self, tag: str, attrs: list[tuple[str, str | None]], raw: str | None = None
     ) -> None:
+        self._flush_text()
+        if self._recover_bogus_start_tag(tag, raw or self.get_starttag_text()):
+            return
         self._append_node(tag, attrs, push=False)
 
     def handle_endtag(self, tag: str) -> None:
-        normalized_tag = tag.upper()
+        self._flush_text()
         offset = self._offset()
         end = self.source.find(">", offset)
-        end_offset = end + 1 if end >= 0 else offset
-        for index in range(len(self.stack) - 1, 0, -1):
-            node = self.stack[index]
-            if node.tag == normalized_tag:
-                node.end_offset = end_offset
-                del self.stack[index:]
-                return
-        self.unmatched_end_tags.append(normalized_tag)
+        self._close(tag.upper(), end + 1 if end >= 0 else offset)
+
+    def _add_text(self, text: str) -> None:
+        if not self._pending_text:
+            self._pending_offset = self._offset()
+        self._pending_text.append(text)
 
     def handle_data(self, data: str) -> None:
-        self.stack[-1].children.append(data)
+        self._add_text(data)
 
     def handle_entityref(self, name: str) -> None:
-        self.stack[-1].children.append(html.unescape(f"&{name};"))
+        self._add_text(html.unescape(f"&{name};"))
 
     def handle_charref(self, name: str) -> None:
-        self.stack[-1].children.append(html.unescape(f"&#{name};"))
+        self._add_text(html.unescape(f"&#{name};"))
 
     def parse(self) -> HtmlNode:
         self.feed(self.source)
         self.close()
+        self._flush_text()
         return self.root
 
 
@@ -267,6 +404,7 @@ def collect_between(
 def collect_after(root: HtmlNode, target: HtmlNode) -> str:
     capturing = False
     output: list[str] = []
+    heading_tags = {"H1", "H2", "H3", "H4", "H5", "H6"}
 
     def visit(child: HtmlNode | str) -> None:
         nonlocal capturing
@@ -283,6 +421,9 @@ def collect_after(root: HtmlNode, target: HtmlNode) -> str:
             return
         for nested in child.children:
             visit(nested)
+        # Keep heading text on its own line instead of running into the note.
+        if child.tag in heading_tags and capturing:
+            output.append("\n")
 
     for child in root.children:
         visit(child)
@@ -781,6 +922,12 @@ def _parse_variant(
         issues.extend(f"parser:{warning}" for warning in warnings)
     if warnings := parse_warnings(note_parser, "fnote"):
         issues.extend(f"parser:{warning}" for warning in warnings)
+    markup_repairs = [
+        {"source_path": path, **repair}
+        for path, parser in ((relative_path, main_parser), (note_path, note_parser))
+        for repair in parser.markup_repairs
+    ]
+    issues.extend(f"repaired-markup:{repair['kind']}" for repair in markup_repairs)
 
     record = {
         "id": header_tsb.lower() or file_tsb.lower(),
@@ -822,6 +969,7 @@ def _parse_variant(
         "listAssertions": listings,
         "importIssues": sorted(set(issues)),
         "parseWarnings": warning_list,
+        "markupRepairs": markup_repairs,
         "pairContentMatches": pair_matches,
         "rawTitleNodePresent": title_node is not None,
     }
@@ -845,6 +993,7 @@ def build_archive_index(
     records: list[dict[str, object]] = []
     issue_counts: Counter[str] = Counter()
     unknown_tag_counts: Counter[str] = Counter()
+    markup_repair_counts: Counter[str] = Counter()
     duplicate_bins: Counter[str] = Counter()
     files_with_no_list_link = 0
 
@@ -865,6 +1014,9 @@ def build_archive_index(
         duplicate_bins[str(record["bin"])] += 1
         issue_counts.update(issues)
         unknown_tag_counts.update(unknown_tags)
+        markup_repair_counts.update(
+            repair["kind"] for repair in record["markupRepairs"]
+        )
         if not listings.get(relative_path):
             files_with_no_list_link += 1
         records.append(record)
@@ -943,6 +1095,7 @@ def build_archive_index(
         "stanza_count": statistics["stanzaCount"],
         "issues": dict(sorted(issue_counts.items())),
         "unknown_tag_counts": dict(sorted(unknown_tag_counts.items())),
+        "markup_repair_counts": dict(sorted(markup_repair_counts.items())),
         "listing_indexes": listing_report,
         "encoding_overrides": dict(sorted(ENCODING_OVERRIDES.items())),
     }
@@ -993,6 +1146,10 @@ def _print_report(report: dict[str, object]) -> None:
     print(
         "Unknown tags: "
         + json.dumps(report["unknown_tag_counts"], ensure_ascii=False, sort_keys=True)
+    )
+    print(
+        "Markup repairs (derived text only): "
+        + json.dumps(report["markup_repair_counts"], ensure_ascii=False, sort_keys=True)
     )
     print(
         "Listing index: "
