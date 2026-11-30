@@ -1,0 +1,3096 @@
+{
+  "generatedAt": "2026-11-30T01:14:16.238481+00:00",
+  "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+  "api": "https://api.kartverket.no/stedsnavn/v1/",
+  "coordinateSystem": "EPSG:4326",
+  "policy": "Exact SSR spelling only; when source context is present, its immediate parent must match SSR county or municipality metadata. Specific features require municipality context and administrative features require area geometry. Ambiguous and unconfirmed places remain unplaced; matches are not human-reviewed.",
+  "rawDistinctPlaceCount": 614,
+  "distinctSearchNameCount": 317,
+  "matchedPlaceCount": 86,
+  "matchedRecordCount": 938,
+  "unresolvedPlaceCount": 528,
+  "matches": {
+    "Andebu, Vestfold": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 633929,
+      "label": "Andebu",
+      "geometry": {
+        "coordinates": [
+          10.17656,
+          59.30591
+        ],
+        "type": "Point"
+      },
+      "featureType": "Tettbebyggelse",
+      "counties": [
+        "Vestfold"
+      ],
+      "municipalities": [
+        "Sandefjord"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Andebu",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=633929&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:23:23",
+      "retrievedAt": "2026-11-29T23:28:03.352040+00:00",
+      "reviewer": null
+    },
+    "Aremark, Østfold": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 273384,
+      "label": "Aremark",
+      "geometry": {
+        "coordinates": [
+          [
+            11.68277,
+            59.24621
+          ],
+          [
+            11.68276,
+            59.24621
+          ]
+        ],
+        "type": "MultiPoint"
+      },
+      "featureType": "Bygdelag (bygd)",
+      "counties": [
+        "Østfold"
+      ],
+      "municipalities": [
+        "Aremark"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Aremark",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=273384&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:19:19",
+      "retrievedAt": "2026-11-29T23:28:03.889584+00:00",
+      "reviewer": null
+    },
+    "Austad, Bygland, Aust-Agder": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 729296,
+      "label": "Austad",
+      "geometry": {
+        "coordinates": [
+          7.6791,
+          58.96209
+        ],
+        "type": "Point"
+      },
+      "featureType": "Bygdelag (bygd)",
+      "counties": [
+        "Agder"
+      ],
+      "municipalities": [
+        "Bygland"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Austad",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=729296&utkoordsys=4326",
+      "updatedAt": "2020-02-14T23:28:28",
+      "retrievedAt": "2026-11-29T23:28:06.500206+00:00",
+      "reviewer": null
+    },
+    "Austad, Bygland, Setesdal": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 729296,
+      "label": "Austad",
+      "geometry": {
+        "coordinates": [
+          7.6791,
+          58.96209
+        ],
+        "type": "Point"
+      },
+      "featureType": "Bygdelag (bygd)",
+      "counties": [
+        "Agder"
+      ],
+      "municipalities": [
+        "Bygland"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Austad",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=729296&utkoordsys=4326",
+      "updatedAt": "2020-02-14T23:28:28",
+      "retrievedAt": "2026-11-29T23:28:06.500206+00:00",
+      "reviewer": null
+    },
+    "Austad, Bygland, Setesdal, A-Agder": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 729296,
+      "label": "Austad",
+      "geometry": {
+        "coordinates": [
+          7.6791,
+          58.96209
+        ],
+        "type": "Point"
+      },
+      "featureType": "Bygdelag (bygd)",
+      "counties": [
+        "Agder"
+      ],
+      "municipalities": [
+        "Bygland"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Austad",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=729296&utkoordsys=4326",
+      "updatedAt": "2020-02-14T23:28:28",
+      "retrievedAt": "2026-11-29T23:28:06.500206+00:00",
+      "reviewer": null
+    },
+    "Austad, Bygland, Setesdal, Aust-Agder": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 729296,
+      "label": "Austad",
+      "geometry": {
+        "coordinates": [
+          7.6791,
+          58.96209
+        ],
+        "type": "Point"
+      },
+      "featureType": "Bygdelag (bygd)",
+      "counties": [
+        "Agder"
+      ],
+      "municipalities": [
+        "Bygland"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Austad",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=729296&utkoordsys=4326",
+      "updatedAt": "2020-02-14T23:28:28",
+      "retrievedAt": "2026-11-29T23:28:06.500206+00:00",
+      "reviewer": null
+    },
+    "Austad, Bygland, Sætesdal": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 729296,
+      "label": "Austad",
+      "geometry": {
+        "coordinates": [
+          7.6791,
+          58.96209
+        ],
+        "type": "Point"
+      },
+      "featureType": "Bygdelag (bygd)",
+      "counties": [
+        "Agder"
+      ],
+      "municipalities": [
+        "Bygland"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Austad",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=729296&utkoordsys=4326",
+      "updatedAt": "2020-02-14T23:28:28",
+      "retrievedAt": "2026-11-29T23:28:06.500206+00:00",
+      "reviewer": null
+    },
+    "Austad, Bygland, Sætesdal, Aust-Agder\n": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 729296,
+      "label": "Austad",
+      "geometry": {
+        "coordinates": [
+          7.6791,
+          58.96209
+        ],
+        "type": "Point"
+      },
+      "featureType": "Bygdelag (bygd)",
+      "counties": [
+        "Agder"
+      ],
+      "municipalities": [
+        "Bygland"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Austad",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=729296&utkoordsys=4326",
+      "updatedAt": "2020-02-14T23:28:28",
+      "retrievedAt": "2026-11-29T23:28:06.500206+00:00",
+      "reviewer": null
+    },
+    "Billingstad, Asker, Akershus": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 629632,
+      "label": "Billingstad",
+      "geometry": {
+        "coordinates": [
+          10.48229,
+          59.87548
+        ],
+        "type": "Point"
+      },
+      "featureType": "Tettsted",
+      "counties": [
+        "Akershus"
+      ],
+      "municipalities": [
+        "Asker"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Billingstad",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=629632&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:20:20",
+      "retrievedAt": "2026-11-29T23:28:07.861495+00:00",
+      "reviewer": null
+    },
+    "Borggrend, Fyresdal, Telemark": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 122371,
+      "label": "Borggrend",
+      "geometry": {
+        "coordinates": [
+          [
+            7.91845,
+            59.17229
+          ],
+          [
+            7.91863,
+            59.17278
+          ]
+        ],
+        "type": "MultiPoint"
+      },
+      "featureType": "Grend",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Fyresdal"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Borggrend",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=122371&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:26:26",
+      "retrievedAt": "2026-11-29T23:28:09.343669+00:00",
+      "reviewer": null
+    },
+    "Brattebø, Bjerkreim, Rogaland": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 910222,
+      "label": "Brattebø",
+      "geometry": {
+        "coordinates": [
+          6.46856,
+          58.71396
+        ],
+        "type": "Point"
+      },
+      "featureType": "Gard",
+      "counties": [
+        "Rogaland"
+      ],
+      "municipalities": [
+        "Bjerkreim"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Brattebø",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=910222&utkoordsys=4326",
+      "updatedAt": "2020-02-14T23:30:30",
+      "retrievedAt": "2026-11-29T23:28:10.407789+00:00",
+      "reviewer": null
+    },
+    "Brunkeberg": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 110673,
+      "label": "Brunkeberg",
+      "geometry": {
+        "coordinates": [
+          8.48304,
+          59.43464
+        ],
+        "type": "Point"
+      },
+      "featureType": "Tettsted",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Kviteseid"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "unique-exact-name",
+      "query": "Brunkeberg",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=110673&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:25:25",
+      "retrievedAt": "2026-11-29T23:28:10.981684+00:00",
+      "reviewer": null
+    },
+    "Brunkeberg, Kviteseid, Telemark": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 110673,
+      "label": "Brunkeberg",
+      "geometry": {
+        "coordinates": [
+          8.48304,
+          59.43464
+        ],
+        "type": "Point"
+      },
+      "featureType": "Tettsted",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Kviteseid"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Brunkeberg",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=110673&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:25:25",
+      "retrievedAt": "2026-11-29T23:28:10.981684+00:00",
+      "reviewer": null
+    },
+    "Brunkeberg, Telemark": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 110673,
+      "label": "Brunkeberg",
+      "geometry": {
+        "coordinates": [
+          8.48304,
+          59.43464
+        ],
+        "type": "Point"
+      },
+      "featureType": "Tettsted",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Kviteseid"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Brunkeberg",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=110673&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:25:25",
+      "retrievedAt": "2026-11-29T23:28:10.981684+00:00",
+      "reviewer": null
+    },
+    "Bykle": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 669268,
+      "label": "Bykle",
+      "geometry": {
+        "coordinates": [
+          [
+            7.35738,
+            59.35421
+          ],
+          [
+            7.35731,
+            59.35423
+          ],
+          [
+            7.35066,
+            59.35457
+          ]
+        ],
+        "type": "MultiPoint"
+      },
+      "featureType": "Bygdelag (bygd)",
+      "counties": [
+        "Agder"
+      ],
+      "municipalities": [
+        "Bykle"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "unique-exact-name",
+      "query": "Bykle",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=669268&utkoordsys=4326",
+      "updatedAt": "2020-02-14T23:02:02",
+      "retrievedAt": "2026-11-29T23:28:12.508368+00:00",
+      "reviewer": null
+    },
+    "Bøle, Tinn, Telemark": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 64183,
+      "label": "Bøle",
+      "geometry": {
+        "coordinates": [
+          8.77531,
+          59.92247
+        ],
+        "type": "Point"
+      },
+      "featureType": "Bruk",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Tinn"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Bøle",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=64183&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:25:25",
+      "retrievedAt": "2026-11-29T23:32:08.124647+00:00",
+      "reviewer": null
+    },
+    "Drangedal, Telemark": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 669221,
+      "label": "Drangedal",
+      "geometry": {
+        "coordinates": [
+          9.05879,
+          59.09744
+        ],
+        "type": "Point"
+      },
+      "featureType": "Tettsted",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Drangedal"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Drangedal",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=669221&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:24:24",
+      "retrievedAt": "2026-11-29T23:28:18.731111+00:00",
+      "reviewer": null
+    },
+    "Eggedal, Buskerud": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 733283,
+      "label": "Eggedal",
+      "geometry": {
+        "coordinates": [
+          9.35686,
+          60.24582
+        ],
+        "type": "Point"
+      },
+      "featureType": "Tettsted",
+      "counties": [
+        "Buskerud"
+      ],
+      "municipalities": [
+        "Sigdal"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Eggedal",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=733283&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:22:22",
+      "retrievedAt": "2026-11-29T23:28:19.826308+00:00",
+      "reviewer": null
+    },
+    "Eggedal, Sigdal, Buskerud": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 733283,
+      "label": "Eggedal",
+      "geometry": {
+        "coordinates": [
+          9.35686,
+          60.24582
+        ],
+        "type": "Point"
+      },
+      "featureType": "Tettsted",
+      "counties": [
+        "Buskerud"
+      ],
+      "municipalities": [
+        "Sigdal"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Eggedal",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=733283&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:22:22",
+      "retrievedAt": "2026-11-29T23:28:19.826308+00:00",
+      "reviewer": null
+    },
+    "Eidsvoll, Akershus": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 127125,
+      "label": "Eidsvoll",
+      "geometry": {
+        "coordinates": [
+          [
+            11.26161,
+            60.33045
+          ],
+          [
+            11.26264,
+            60.3311
+          ]
+        ],
+        "type": "MultiPoint"
+      },
+      "featureType": "Tettsted",
+      "counties": [
+        "Akershus"
+      ],
+      "municipalities": [
+        "Eidsvoll"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Eidsvoll",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=127125&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:21:21",
+      "retrievedAt": "2026-11-29T23:28:21.941720+00:00",
+      "reviewer": null
+    },
+    "Fjotland, Kvinesdal, V.-Agder": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 121117,
+      "label": "Fjotland",
+      "geometry": {
+        "coordinates": [
+          [
+            6.99208,
+            58.52642
+          ],
+          [
+            6.99208,
+            58.52642
+          ]
+        ],
+        "type": "MultiPoint"
+      },
+      "featureType": "Bygdelag (bygd)",
+      "counties": [
+        "Agder"
+      ],
+      "municipalities": [
+        "Kvinesdal"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Fjotland",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=121117&utkoordsys=4326",
+      "updatedAt": "2020-02-14T22:51:51",
+      "retrievedAt": "2026-11-29T23:28:25.588255+00:00",
+      "reviewer": null
+    },
+    "Flatdal, Seljord, Telemark": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 124934,
+      "label": "Flatdal",
+      "geometry": {
+        "coordinates": [
+          8.56703,
+          59.56783
+        ],
+        "type": "Point"
+      },
+      "featureType": "Bygdelag (bygd)",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Seljord"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Flatdal",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=124934&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:25:25",
+      "retrievedAt": "2026-11-29T23:28:26.119364+00:00",
+      "reviewer": null
+    },
+    "Flatdal, Telemark": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 124934,
+      "label": "Flatdal",
+      "geometry": {
+        "coordinates": [
+          8.56703,
+          59.56783
+        ],
+        "type": "Point"
+      },
+      "featureType": "Bygdelag (bygd)",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Seljord"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Flatdal",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=124934&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:25:25",
+      "retrievedAt": "2026-11-29T23:28:26.119364+00:00",
+      "reviewer": null
+    },
+    "Froland, Telemark": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 366835,
+      "label": "Froland",
+      "geometry": {
+        "coordinates": [
+          7.79737,
+          59.45402
+        ],
+        "type": "Point"
+      },
+      "featureType": "Grend",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Tokke"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Froland",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=366835&utkoordsys=4326",
+      "updatedAt": "2026-05-21T11:03:03",
+      "retrievedAt": "2026-11-29T23:28:27.711570+00:00",
+      "reviewer": null
+    },
+    "Frøyrak, Bygland, Aust-Agder": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 789873,
+      "label": "Frøyrak",
+      "geometry": {
+        "coordinates": [
+          [
+            7.81509,
+            58.75428
+          ],
+          [
+            7.81504,
+            58.75422
+          ],
+          [
+            7.81729,
+            58.75564
+          ],
+          [
+            7.81729,
+            58.75564
+          ],
+          [
+            7.81627,
+            58.7545
+          ]
+        ],
+        "type": "MultiPoint"
+      },
+      "featureType": "Gard",
+      "counties": [
+        "Agder"
+      ],
+      "municipalities": [
+        "Bygland"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Frøyrak",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=789873&utkoordsys=4326",
+      "updatedAt": "2020-02-14T22:38:38",
+      "retrievedAt": "2026-11-29T23:28:28.253696+00:00",
+      "reviewer": null
+    },
+    "Fyresdal": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 607379,
+      "label": "Fyresdal",
+      "geometry": {
+        "coordinates": [
+          8.0921,
+          59.18343
+        ],
+        "type": "Point"
+      },
+      "featureType": "Tettsted",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Fyresdal"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "unique-exact-name",
+      "query": "Fyresdal",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=607379&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:26:26",
+      "retrievedAt": "2026-11-29T23:28:28.761557+00:00",
+      "reviewer": null
+    },
+    "Fyresdal, Telemark": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 607379,
+      "label": "Fyresdal",
+      "geometry": {
+        "coordinates": [
+          8.0921,
+          59.18343
+        ],
+        "type": "Point"
+      },
+      "featureType": "Tettsted",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Fyresdal"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Fyresdal",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=607379&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:26:26",
+      "retrievedAt": "2026-11-29T23:28:28.761557+00:00",
+      "reviewer": null
+    },
+    "Fyresdal, Telemark\n": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 607379,
+      "label": "Fyresdal",
+      "geometry": {
+        "coordinates": [
+          8.0921,
+          59.18343
+        ],
+        "type": "Point"
+      },
+      "featureType": "Tettsted",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Fyresdal"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Fyresdal",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=607379&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:26:26",
+      "retrievedAt": "2026-11-29T23:28:28.761557+00:00",
+      "reviewer": null
+    },
+    "Fyresdal, Telemark, ": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 607379,
+      "label": "Fyresdal",
+      "geometry": {
+        "coordinates": [
+          8.0921,
+          59.18343
+        ],
+        "type": "Point"
+      },
+      "featureType": "Tettsted",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Fyresdal"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Fyresdal",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=607379&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:26:26",
+      "retrievedAt": "2026-11-29T23:28:28.761557+00:00",
+      "reviewer": null
+    },
+    "Fyresdal, Telemark.": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 607379,
+      "label": "Fyresdal",
+      "geometry": {
+        "coordinates": [
+          8.0921,
+          59.18343
+        ],
+        "type": "Point"
+      },
+      "featureType": "Tettsted",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Fyresdal"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Fyresdal",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=607379&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:26:26",
+      "retrievedAt": "2026-11-29T23:28:28.761557+00:00",
+      "reviewer": null
+    },
+    "Gransherad, Telemark": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 428123,
+      "label": "Gransherad",
+      "geometry": {
+        "coordinates": [
+          9.03835,
+          59.69062
+        ],
+        "type": "Point"
+      },
+      "featureType": "Bygdelag (bygd)",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Notodden"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Gransherad",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=428123&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:24:24",
+      "retrievedAt": "2026-11-29T23:28:31.670092+00:00",
+      "reviewer": null
+    },
+    "Hallingdal, Buskerud": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 630909,
+      "label": "Hallingdal",
+      "geometry": {
+        "coordinates": [
+          [
+            8.77783,
+            60.66699
+          ],
+          [
+            9.10207,
+            60.58696
+          ],
+          [
+            9.16629,
+            60.4892
+          ],
+          [
+            8.86581,
+            60.68344
+          ],
+          [
+            8.44659,
+            60.58231
+          ],
+          [
+            8.49262,
+            60.58591
+          ],
+          [
+            8.8654,
+            60.68301
+          ]
+        ],
+        "type": "MultiPoint"
+      },
+      "featureType": "Dalføre",
+      "counties": [
+        "Buskerud"
+      ],
+      "municipalities": [
+        "Gol",
+        "Nesbyen",
+        "Ål"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Hallingdal",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=630909&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:21:21",
+      "retrievedAt": "2026-11-29T23:28:33.757280+00:00",
+      "reviewer": null
+    },
+    "Haukeli, Vinje, Telemark": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 488329,
+      "label": "Haukeli",
+      "geometry": {
+        "coordinates": [
+          7.55642,
+          59.74056
+        ],
+        "type": "Point"
+      },
+      "featureType": "Grend",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Vinje"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Haukeli",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=488329&utkoordsys=4326",
+      "updatedAt": "2026-05-28T20:09:09",
+      "retrievedAt": "2026-11-29T23:28:35.578717+00:00",
+      "reviewer": null
+    },
+    " Heddal, Telemark": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 185252,
+      "label": "Heddal",
+      "geometry": {
+        "coordinates": [
+          9.1721,
+          59.58745
+        ],
+        "type": "Point"
+      },
+      "featureType": "Bygdelag (bygd)",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Notodden"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Heddal",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=185252&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:24:24",
+      "retrievedAt": "2026-11-29T23:28:36.391678+00:00",
+      "reviewer": null
+    },
+    "Heddal, Telemark": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 185252,
+      "label": "Heddal",
+      "geometry": {
+        "coordinates": [
+          9.1721,
+          59.58745
+        ],
+        "type": "Point"
+      },
+      "featureType": "Bygdelag (bygd)",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Notodden"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Heddal",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=185252&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:24:24",
+      "retrievedAt": "2026-11-29T23:28:36.391678+00:00",
+      "reviewer": null
+    },
+    " Hjartdal, Telemark": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 488836,
+      "label": "Hjartdal",
+      "geometry": {
+        "coordinates": [
+          8.65317,
+          59.60073
+        ],
+        "type": "Point"
+      },
+      "featureType": "Bygdelag (bygd)",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Hjartdal"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Hjartdal",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=488836&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:25:25",
+      "retrievedAt": "2026-11-29T23:28:39.236752+00:00",
+      "reviewer": null
+    },
+    "Hjartdal, Telemark": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 488836,
+      "label": "Hjartdal",
+      "geometry": {
+        "coordinates": [
+          8.65317,
+          59.60073
+        ],
+        "type": "Point"
+      },
+      "featureType": "Bygdelag (bygd)",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Hjartdal"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Hjartdal",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=488836&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:25:25",
+      "retrievedAt": "2026-11-29T23:28:39.236752+00:00",
+      "reviewer": null
+    },
+    "Høydalsmo, Telemark": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 731518,
+      "label": "Høydalsmo",
+      "geometry": {
+        "coordinates": [
+          8.19742,
+          59.49936
+        ],
+        "type": "Point"
+      },
+      "featureType": "Bygdelag (bygd)",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Tokke"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Høydalsmo",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=731518&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:26:26",
+      "retrievedAt": "2026-11-29T23:28:42.697242+00:00",
+      "reviewer": null
+    },
+    "Høydalsmo, Telemark.": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 731518,
+      "label": "Høydalsmo",
+      "geometry": {
+        "coordinates": [
+          8.19742,
+          59.49936
+        ],
+        "type": "Point"
+      },
+      "featureType": "Bygdelag (bygd)",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Tokke"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Høydalsmo",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=731518&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:26:26",
+      "retrievedAt": "2026-11-29T23:28:42.697242+00:00",
+      "reviewer": null
+    },
+    " Kristiansand": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 303227,
+      "label": "Kristiansand",
+      "geometry": {
+        "coordinates": [
+          [
+            7.99573,
+            58.14615
+          ],
+          [
+            7.9956,
+            58.14671
+          ]
+        ],
+        "type": "MultiPoint"
+      },
+      "featureType": "By",
+      "counties": [
+        "Agder"
+      ],
+      "municipalities": [
+        "Kristiansand"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "unique-exact-name",
+      "query": "Kristiansand",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=303227&utkoordsys=4326",
+      "updatedAt": "2020-03-11T13:15:15",
+      "retrievedAt": "2026-11-29T23:28:47.632259+00:00",
+      "reviewer": null
+    },
+    "Kvikne, Nord-Fron, Oppland": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 860628,
+      "label": "Kvikne",
+      "geometry": {
+        "coordinates": [
+          9.59583,
+          61.57336
+        ],
+        "type": "Point"
+      },
+      "featureType": "Bygdelag (bygd)",
+      "counties": [
+        "Innlandet"
+      ],
+      "municipalities": [
+        "Nord-Fron"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Kvikne",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=860628&utkoordsys=4326",
+      "updatedAt": "2020-02-14T23:08:08",
+      "retrievedAt": "2026-11-29T23:28:48.967008+00:00",
+      "reviewer": null
+    },
+    "Kvinesdal": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 606249,
+      "label": "Kvinesdal",
+      "geometry": {
+        "coordinates": [
+          [
+            6.90833,
+            58.29167
+          ],
+          [
+            6.96187,
+            58.31215
+          ]
+        ],
+        "type": "MultiPoint"
+      },
+      "featureType": "Tettsted",
+      "counties": [
+        "Agder"
+      ],
+      "municipalities": [
+        "Kvinesdal"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "unique-exact-name",
+      "query": "Kvinesdal",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=606249&utkoordsys=4326",
+      "updatedAt": "2020-02-14T23:54:54",
+      "retrievedAt": "2026-11-29T23:28:49.490654+00:00",
+      "reviewer": null
+    },
+    " Kviteseid, Telemark": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 488954,
+      "label": "Kviteseid",
+      "geometry": {
+        "coordinates": [
+          8.49268,
+          59.40224
+        ],
+        "type": "Point"
+      },
+      "featureType": "Tettsted",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Kviteseid"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Kviteseid",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=488954&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:25:25",
+      "retrievedAt": "2026-11-29T23:28:50.037020+00:00",
+      "reviewer": null
+    },
+    " Kviteseid, Telemark.": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 488954,
+      "label": "Kviteseid",
+      "geometry": {
+        "coordinates": [
+          8.49268,
+          59.40224
+        ],
+        "type": "Point"
+      },
+      "featureType": "Tettsted",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Kviteseid"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Kviteseid",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=488954&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:25:25",
+      "retrievedAt": "2026-11-29T23:28:50.037020+00:00",
+      "reviewer": null
+    },
+    "Kviteseid, Telemark": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 488954,
+      "label": "Kviteseid",
+      "geometry": {
+        "coordinates": [
+          8.49268,
+          59.40224
+        ],
+        "type": "Point"
+      },
+      "featureType": "Tettsted",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Kviteseid"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Kviteseid",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=488954&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:25:25",
+      "retrievedAt": "2026-11-29T23:28:50.037020+00:00",
+      "reviewer": null
+    },
+    "Kviteseid, Telemark.": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 488954,
+      "label": "Kviteseid",
+      "geometry": {
+        "coordinates": [
+          8.49268,
+          59.40224
+        ],
+        "type": "Point"
+      },
+      "featureType": "Tettsted",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Kviteseid"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Kviteseid",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=488954&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:25:25",
+      "retrievedAt": "2026-11-29T23:28:50.037020+00:00",
+      "reviewer": null
+    },
+    "Kvåle, Vestre Slidre, Valdres": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 67157,
+      "label": "Kvåle",
+      "geometry": {
+        "coordinates": [
+          8.95668,
+          61.12122
+        ],
+        "type": "Point"
+      },
+      "featureType": "Bygdelag (bygd)",
+      "counties": [
+        "Innlandet"
+      ],
+      "municipalities": [
+        "Vestre Slidre"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Kvåle",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=67157&utkoordsys=4326",
+      "updatedAt": "2020-02-14T23:47:47",
+      "retrievedAt": "2026-11-29T23:28:51.071886+00:00",
+      "reviewer": null
+    },
+    "Lognavatn, Åseral, Vest-Agder": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 289010,
+      "label": "Lognavatn",
+      "geometry": {
+        "coordinates": [
+          7.53648,
+          58.76043
+        ],
+        "type": "Point"
+      },
+      "featureType": "Bru",
+      "counties": [
+        "Agder"
+      ],
+      "municipalities": [
+        "Åseral"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Lognavatn",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=289010&utkoordsys=4326",
+      "updatedAt": "2020-02-14T22:49:49",
+      "retrievedAt": "2026-11-29T23:28:55.802570+00:00",
+      "reviewer": null
+    },
+    "\nLårdal, Telemark": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 791485,
+      "label": "Lårdal",
+      "geometry": {
+        "coordinates": [
+          [
+            8.18619,
+            59.42412
+          ],
+          [
+            8.18252,
+            59.42507
+          ]
+        ],
+        "type": "MultiPoint"
+      },
+      "featureType": "Bygdelag (bygd)",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Tokke"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Lårdal",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=791485&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:26:26",
+      "retrievedAt": "2026-11-29T23:28:57.600301+00:00",
+      "reviewer": null
+    },
+    " Lårdal, Telemark": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 791485,
+      "label": "Lårdal",
+      "geometry": {
+        "coordinates": [
+          [
+            8.18619,
+            59.42412
+          ],
+          [
+            8.18252,
+            59.42507
+          ]
+        ],
+        "type": "MultiPoint"
+      },
+      "featureType": "Bygdelag (bygd)",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Tokke"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Lårdal",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=791485&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:26:26",
+      "retrievedAt": "2026-11-29T23:28:57.600301+00:00",
+      "reviewer": null
+    },
+    "Lårdal, Telemark": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 791485,
+      "label": "Lårdal",
+      "geometry": {
+        "coordinates": [
+          [
+            8.18619,
+            59.42412
+          ],
+          [
+            8.18252,
+            59.42507
+          ]
+        ],
+        "type": "MultiPoint"
+      },
+      "featureType": "Bygdelag (bygd)",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Tokke"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Lårdal",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=791485&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:26:26",
+      "retrievedAt": "2026-11-29T23:28:57.600301+00:00",
+      "reviewer": null
+    },
+    "Lårdal, Telemark\n": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 791485,
+      "label": "Lårdal",
+      "geometry": {
+        "coordinates": [
+          [
+            8.18619,
+            59.42412
+          ],
+          [
+            8.18252,
+            59.42507
+          ]
+        ],
+        "type": "MultiPoint"
+      },
+      "featureType": "Bygdelag (bygd)",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Tokke"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Lårdal",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=791485&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:26:26",
+      "retrievedAt": "2026-11-29T23:28:57.600301+00:00",
+      "reviewer": null
+    },
+    "Lårdal, Telemark.": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 791485,
+      "label": "Lårdal",
+      "geometry": {
+        "coordinates": [
+          [
+            8.18619,
+            59.42412
+          ],
+          [
+            8.18252,
+            59.42507
+          ]
+        ],
+        "type": "MultiPoint"
+      },
+      "featureType": "Bygdelag (bygd)",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Tokke"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Lårdal",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=791485&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:26:26",
+      "retrievedAt": "2026-11-29T23:28:57.600301+00:00",
+      "reviewer": null
+    },
+    "Maridalen, Akershus": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 302224,
+      "label": "Maridalen",
+      "geometry": {
+        "coordinates": [
+          [
+            11.73689,
+            59.83958
+          ],
+          [
+            11.74148,
+            59.82981
+          ]
+        ],
+        "type": "MultiPoint"
+      },
+      "featureType": "Dal",
+      "counties": [
+        "Akershus"
+      ],
+      "municipalities": [
+        "Aurskog-Høland"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Maridalen",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=302224&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:20:20",
+      "retrievedAt": "2026-11-29T23:28:59.995394+00:00",
+      "reviewer": null
+    },
+    "Morgedal, Kviteseid, Telemark": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 791389,
+      "label": "Morgedal",
+      "geometry": {
+        "coordinates": [
+          8.41858,
+          59.47727
+        ],
+        "type": "Point"
+      },
+      "featureType": "Bygdelag (bygd)",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Kviteseid"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Morgedal",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=791389&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:25:25",
+      "retrievedAt": "2026-11-29T23:29:04.165240+00:00",
+      "reviewer": null
+    },
+    "Morgedal, Kviteseid, Telemark.": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 791389,
+      "label": "Morgedal",
+      "geometry": {
+        "coordinates": [
+          8.41858,
+          59.47727
+        ],
+        "type": "Point"
+      },
+      "featureType": "Bygdelag (bygd)",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Kviteseid"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Morgedal",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=791389&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:25:25",
+      "retrievedAt": "2026-11-29T23:29:04.165240+00:00",
+      "reviewer": null
+    },
+    "Morgedal, Telemark": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 791389,
+      "label": "Morgedal",
+      "geometry": {
+        "coordinates": [
+          8.41858,
+          59.47727
+        ],
+        "type": "Point"
+      },
+      "featureType": "Bygdelag (bygd)",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Kviteseid"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Morgedal",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=791389&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:25:25",
+      "retrievedAt": "2026-11-29T23:29:04.165240+00:00",
+      "reviewer": null
+    },
+    "Morgedal, Telemark.": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 791389,
+      "label": "Morgedal",
+      "geometry": {
+        "coordinates": [
+          8.41858,
+          59.47727
+        ],
+        "type": "Point"
+      },
+      "featureType": "Bygdelag (bygd)",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Kviteseid"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Morgedal",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=791389&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:25:25",
+      "retrievedAt": "2026-11-29T23:29:04.165240+00:00",
+      "reviewer": null
+    },
+    "Nordhordland": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 634800,
+      "label": "Nordhordland",
+      "geometry": {
+        "coordinates": [
+          [
+            5.66631,
+            60.77222
+          ],
+          [
+            5.2878,
+            60.63168
+          ],
+          [
+            5.53746,
+            60.74616
+          ]
+        ],
+        "type": "MultiPoint"
+      },
+      "featureType": "Landskapsområde",
+      "counties": [
+        "Vestland"
+      ],
+      "municipalities": [
+        "Alver"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "unique-exact-name",
+      "query": "Nordhordland",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=634800&utkoordsys=4326",
+      "updatedAt": "2020-02-14T22:48:48",
+      "retrievedAt": "2026-11-29T23:29:08.368957+00:00",
+      "reviewer": null
+    },
+    "Rauland, Telemark": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 1093077,
+      "label": "Rauland",
+      "geometry": {
+        "coordinates": [
+          7.99996,
+          59.71616
+        ],
+        "type": "Point"
+      },
+      "featureType": "Bygdelag (bygd)",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Vinje"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Rauland",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=1093077&utkoordsys=4326",
+      "updatedAt": "2026-06-03T15:06:06",
+      "retrievedAt": "2026-11-29T23:29:09.660234+00:00",
+      "reviewer": null
+    },
+    "Rindedalen, Seljord, Telemark": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 337138,
+      "label": "Rindedalen",
+      "geometry": {
+        "coordinates": [
+          8.86122,
+          59.44743
+        ],
+        "type": "Point"
+      },
+      "featureType": "Fritidsbolig",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Seljord"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Rindedalen",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=337138&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:25:25",
+      "retrievedAt": "2026-11-29T23:32:08.408111+00:00",
+      "reviewer": null
+    },
+    "Ringebu": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 780643,
+      "label": "Ringebu",
+      "geometry": {
+        "coordinates": [
+          10.13889,
+          61.52965
+        ],
+        "type": "Point"
+      },
+      "featureType": "Tettsted",
+      "counties": [
+        "Innlandet"
+      ],
+      "municipalities": [
+        "Ringebu"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "unique-exact-name",
+      "query": "Ringebu",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=780643&utkoordsys=4326",
+      "updatedAt": "2022-03-31T09:24:24",
+      "retrievedAt": "2026-11-29T23:29:11.237441+00:00",
+      "reviewer": null
+    },
+    "Samnanger": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 328266,
+      "label": "Samnanger",
+      "geometry": {
+        "coordinates": [
+          [
+            5.72313,
+            60.40411
+          ],
+          [
+            5.72313,
+            60.40411
+          ]
+        ],
+        "type": "MultiPoint"
+      },
+      "featureType": "Bygdelag (bygd)",
+      "counties": [
+        "Vestland"
+      ],
+      "municipalities": [
+        "Samnanger"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "unique-exact-name",
+      "query": "Samnanger",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=328266&utkoordsys=4326",
+      "updatedAt": "2020-02-14T23:06:06",
+      "retrievedAt": "2026-11-29T23:29:12.814895+00:00",
+      "reviewer": null
+    },
+    "Sandefjord, Vestfold": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 730045,
+      "label": "Sandefjord",
+      "geometry": {
+        "coordinates": [
+          [
+            10.22234,
+            59.13133
+          ],
+          [
+            10.21665,
+            59.13118
+          ]
+        ],
+        "type": "MultiPoint"
+      },
+      "featureType": "By",
+      "counties": [
+        "Vestfold"
+      ],
+      "municipalities": [
+        "Sandefjord"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Sandefjord",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=730045&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:23:23",
+      "retrievedAt": "2026-11-29T23:29:13.601685+00:00",
+      "reviewer": null
+    },
+    "Skodje": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 314097,
+      "label": "Skodje",
+      "geometry": {
+        "coordinates": [
+          6.69322,
+          62.50468
+        ],
+        "type": "Point"
+      },
+      "featureType": "Tettsted",
+      "counties": [
+        "Møre og Romsdal"
+      ],
+      "municipalities": [
+        "Ålesund"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "unique-exact-name",
+      "query": "Skodje",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=314097&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:17:17",
+      "retrievedAt": "2026-11-29T23:29:19.645972+00:00",
+      "reviewer": null
+    },
+    "(Skogbygda), Løten, Hedmark": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 856512,
+      "label": "Skogbygda",
+      "geometry": {
+        "coordinates": [
+          11.57346,
+          60.74883
+        ],
+        "type": "Point"
+      },
+      "featureType": "Bygdelag (bygd)",
+      "counties": [
+        "Innlandet"
+      ],
+      "municipalities": [
+        "Løten"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Skogbygda",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=856512&utkoordsys=4326",
+      "updatedAt": "2020-02-14T23:06:06",
+      "retrievedAt": "2026-11-29T23:29:20.156707+00:00",
+      "reviewer": null
+    },
+    "Strandvik": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 434360,
+      "label": "Strandvik",
+      "geometry": {
+        "coordinates": [
+          10.97558,
+          60.83653
+        ],
+        "type": "Point"
+      },
+      "featureType": "Grend",
+      "counties": [
+        "Innlandet"
+      ],
+      "municipalities": [
+        "Ringsaker"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "unique-exact-name",
+      "query": "Strandvik",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=434360&utkoordsys=4326",
+      "updatedAt": "2022-03-13T22:49:49",
+      "retrievedAt": "2026-11-29T23:29:24.330473+00:00",
+      "reviewer": null
+    },
+    "Treungen, Nissedal, Telemark": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 730488,
+      "label": "Treungen",
+      "geometry": {
+        "coordinates": [
+          8.5202,
+          59.02064
+        ],
+        "type": "Point"
+      },
+      "featureType": "Tettsted",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Nissedal"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Treungen",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=730488&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:25:25",
+      "retrievedAt": "2026-11-29T23:29:30.094102+00:00",
+      "reviewer": null
+    },
+    " Tuddal, Telemark": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 246902,
+      "label": "Tuddal",
+      "geometry": {
+        "coordinates": [
+          [
+            8.79646,
+            59.75336
+          ],
+          [
+            8.77364,
+            59.78169
+          ]
+        ],
+        "type": "MultiPoint"
+      },
+      "featureType": "Bygdelag (bygd)",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Hjartdal"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Tuddal",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=246902&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:25:25",
+      "retrievedAt": "2026-11-29T23:29:31.141459+00:00",
+      "reviewer": null
+    },
+    "Tuddal, Hjartdal, Telemark": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 246902,
+      "label": "Tuddal",
+      "geometry": {
+        "coordinates": [
+          [
+            8.79646,
+            59.75336
+          ],
+          [
+            8.77364,
+            59.78169
+          ]
+        ],
+        "type": "MultiPoint"
+      },
+      "featureType": "Bygdelag (bygd)",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Hjartdal"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Tuddal",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=246902&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:25:25",
+      "retrievedAt": "2026-11-29T23:29:31.141459+00:00",
+      "reviewer": null
+    },
+    "Tuddal, Hjartdal, Telemark.": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 246902,
+      "label": "Tuddal",
+      "geometry": {
+        "coordinates": [
+          [
+            8.79646,
+            59.75336
+          ],
+          [
+            8.77364,
+            59.78169
+          ]
+        ],
+        "type": "MultiPoint"
+      },
+      "featureType": "Bygdelag (bygd)",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Hjartdal"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Tuddal",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=246902&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:25:25",
+      "retrievedAt": "2026-11-29T23:29:31.141459+00:00",
+      "reviewer": null
+    },
+    "Tuddal, Telemark": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 246902,
+      "label": "Tuddal",
+      "geometry": {
+        "coordinates": [
+          [
+            8.79646,
+            59.75336
+          ],
+          [
+            8.77364,
+            59.78169
+          ]
+        ],
+        "type": "MultiPoint"
+      },
+      "featureType": "Bygdelag (bygd)",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Hjartdal"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Tuddal",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=246902&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:25:25",
+      "retrievedAt": "2026-11-29T23:29:31.141459+00:00",
+      "reviewer": null
+    },
+    "Tuddal, Telemark.": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 246902,
+      "label": "Tuddal",
+      "geometry": {
+        "coordinates": [
+          [
+            8.79646,
+            59.75336
+          ],
+          [
+            8.77364,
+            59.78169
+          ]
+        ],
+        "type": "MultiPoint"
+      },
+      "featureType": "Bygdelag (bygd)",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Hjartdal"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Tuddal",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=246902&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:25:25",
+      "retrievedAt": "2026-11-29T23:29:31.141459+00:00",
+      "reviewer": null
+    },
+    "Vestfjorddalen, Tinn": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 65229,
+      "label": "Vestfjorddalen",
+      "geometry": {
+        "coordinates": [
+          [
+            8.71973,
+            59.89918
+          ],
+          [
+            8.51653,
+            59.87392
+          ],
+          [
+            8.69407,
+            59.88801
+          ],
+          [
+            8.50489,
+            59.87476
+          ],
+          [
+            8.53931,
+            59.87732
+          ],
+          [
+            8.56631,
+            59.87618
+          ],
+          [
+            8.63698,
+            59.87732
+          ],
+          [
+            8.72321,
+            59.90565
+          ],
+          [
+            8.75648,
+            59.92237
+          ],
+          [
+            8.685,
+            59.87611
+          ]
+        ],
+        "type": "MultiPoint"
+      },
+      "featureType": "Dal",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Tinn"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Vestfjorddalen",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=65229&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:25:25",
+      "retrievedAt": "2026-11-29T23:29:36.697828+00:00",
+      "reviewer": null
+    },
+    "Veum, Fyresdal": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 366235,
+      "label": "Veum",
+      "geometry": {
+        "coordinates": [
+          [
+            8.094,
+            59.28468
+          ],
+          [
+            8.09038,
+            59.28472
+          ]
+        ],
+        "type": "MultiPoint"
+      },
+      "featureType": "Grend",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Fyresdal"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Veum",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=366235&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:26:26",
+      "retrievedAt": "2026-11-29T23:29:37.726320+00:00",
+      "reviewer": null
+    },
+    "Veum, Fyresdal, Telemark": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 366235,
+      "label": "Veum",
+      "geometry": {
+        "coordinates": [
+          [
+            8.094,
+            59.28468
+          ],
+          [
+            8.09038,
+            59.28472
+          ]
+        ],
+        "type": "MultiPoint"
+      },
+      "featureType": "Grend",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Fyresdal"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Veum",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=366235&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:26:26",
+      "retrievedAt": "2026-11-29T23:29:37.726320+00:00",
+      "reviewer": null
+    },
+    " Vrådal, Kviteseid, Telemark": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 474112,
+      "label": "Vrådal",
+      "geometry": {
+        "coordinates": [
+          8.48139,
+          59.32618
+        ],
+        "type": "Point"
+      },
+      "featureType": "Hotell",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Kviteseid"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Vrådal",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=474112&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:25:25",
+      "retrievedAt": "2026-11-29T23:29:39.822710+00:00",
+      "reviewer": null
+    },
+    "Vrådal, Kviteseid": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 474112,
+      "label": "Vrådal",
+      "geometry": {
+        "coordinates": [
+          8.48139,
+          59.32618
+        ],
+        "type": "Point"
+      },
+      "featureType": "Hotell",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Kviteseid"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Vrådal",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=474112&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:25:25",
+      "retrievedAt": "2026-11-29T23:29:39.822710+00:00",
+      "reviewer": null
+    },
+    "Vrådal, Kviteseid, Telemark": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 474112,
+      "label": "Vrådal",
+      "geometry": {
+        "coordinates": [
+          8.48139,
+          59.32618
+        ],
+        "type": "Point"
+      },
+      "featureType": "Hotell",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Kviteseid"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Vrådal",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=474112&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:25:25",
+      "retrievedAt": "2026-11-29T23:29:39.822710+00:00",
+      "reviewer": null
+    },
+    "Vrådal, Kviteseid, Telemark.": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 474112,
+      "label": "Vrådal",
+      "geometry": {
+        "coordinates": [
+          8.48139,
+          59.32618
+        ],
+        "type": "Point"
+      },
+      "featureType": "Hotell",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Kviteseid"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Vrådal",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=474112&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:25:25",
+      "retrievedAt": "2026-11-29T23:29:39.822710+00:00",
+      "reviewer": null
+    },
+    "Vrådal, Kviteseid., Telemark": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 474112,
+      "label": "Vrådal",
+      "geometry": {
+        "coordinates": [
+          8.48139,
+          59.32618
+        ],
+        "type": "Point"
+      },
+      "featureType": "Hotell",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Kviteseid"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Vrådal",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=474112&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:25:25",
+      "retrievedAt": "2026-11-29T23:29:39.822710+00:00",
+      "reviewer": null
+    },
+    "Ådalen, Bygland": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 84066,
+      "label": "Ådalen",
+      "geometry": {
+        "coordinates": [
+          7.83616,
+          58.70816
+        ],
+        "type": "Point"
+      },
+      "featureType": "Dal",
+      "counties": [
+        "Agder"
+      ],
+      "municipalities": [
+        "Bygland"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Ådalen",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=84066&utkoordsys=4326",
+      "updatedAt": "2020-02-14T22:37:37",
+      "retrievedAt": "2026-11-29T23:29:44.874752+00:00",
+      "reviewer": null
+    },
+    "Ål, Buskerud": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 552132,
+      "label": "Ål",
+      "geometry": {
+        "coordinates": [
+          8.56071,
+          60.63024
+        ],
+        "type": "Point"
+      },
+      "featureType": "Tettsted",
+      "counties": [
+        "Buskerud"
+      ],
+      "municipalities": [
+        "Ål"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Ål",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=552132&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:21:21",
+      "retrievedAt": "2026-11-29T23:29:45.951841+00:00",
+      "reviewer": null
+    },
+    "Åmotsdal, Seljord, Telemark": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 549285,
+      "label": "Åmotsdal",
+      "geometry": {
+        "coordinates": [
+          8.40565,
+          59.62981
+        ],
+        "type": "Point"
+      },
+      "featureType": "Bygdelag (bygd)",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Seljord"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Åmotsdal",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=549285&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:25:25",
+      "retrievedAt": "2026-11-29T23:29:47.182040+00:00",
+      "reviewer": null
+    },
+    "Åmotsdal, Telemark": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 549285,
+      "label": "Åmotsdal",
+      "geometry": {
+        "coordinates": [
+          8.40565,
+          59.62981
+        ],
+        "type": "Point"
+      },
+      "featureType": "Bygdelag (bygd)",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Seljord"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "exact-name-and-context",
+      "query": "Åmotsdal",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=549285&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:25:25",
+      "retrievedAt": "2026-11-29T23:29:47.182040+00:00",
+      "reviewer": null
+    },
+    "Åseral": {
+      "registry": "Kartverket, Sentralt stadnamnregister (SSR)",
+      "registryId": 94549,
+      "label": "Åseral",
+      "geometry": {
+        "coordinates": [
+          8.79356,
+          59.99184
+        ],
+        "type": "Point"
+      },
+      "featureType": "Gammel bosettingsplass",
+      "counties": [
+        "Telemark"
+      ],
+      "municipalities": [
+        "Tinn"
+      ],
+      "precision": "representasjonspunkt",
+      "status": "exact-match-not-human-reviewed",
+      "method": "unique-exact-name",
+      "query": "Åseral",
+      "sourceUrl": "https://api.kartverket.no/stedsnavn/v1/sted?stedsnummer=94549&utkoordsys=4326",
+      "updatedAt": "2023-12-29T10:25:25",
+      "retrievedAt": "2026-11-29T23:29:48.002550+00:00",
+      "reviewer": null
+    }
+  },
+  "unresolved": {
+    "\nMo?, Telemark": "uncertain-or-compound-source-place",
+    " Lårdal?, Telemark": "uncertain-or-compound-source-place",
+    " Mo? Telemark": "uncertain-or-compound-source-place",
+    ", Lårdal, Telemark": "invalid-search-name",
+    "Brunkeberg eller Seljord, Telemark": "uncertain-or-compound-source-place",
+    "Bykle, Setesdal, Aust-Agder og Grungedal, Vinje, Telemark": "uncertain-or-compound-source-place",
+    "Bykle, Setesdal, Aust-Agder. og Grungedal, Vinje, Telemark": "uncertain-or-compound-source-place",
+    "Bø ?, Telemark": "uncertain-or-compound-source-place",
+    "Drangedal?, Telemark": "uncertain-or-compound-source-place",
+    "Fjaler, Sogn og Fjorande": "uncertain-or-compound-source-place",
+    "Fjotland og Sirdal, Vest-Agder": "uncertain-or-compound-source-place",
+    "Fjotland sogn og Fylke": "uncertain-or-compound-source-place",
+    "Fyresdal (eller Vrådal), Telemark": "uncertain-or-compound-source-place",
+    "Fyresdal og Vrådal, Telemark": "uncertain-or-compound-source-place",
+    "Fyresdal? Telemark": "uncertain-or-compound-source-place",
+    "Fyresdal?, Telemark": "uncertain-or-compound-source-place",
+    "Gjøvdal?, Aust-Agder": "uncertain-or-compound-source-place",
+    "Hedmark?": "uncertain-or-compound-source-place",
+    "Hemne og Orkdalen, Sør-Trøndelag": "uncertain-or-compound-source-place",
+    "Hjartdal?, Telemark": "uncertain-or-compound-source-place",
+    "Hjørundfjord, Møre og Romsdal": "uncertain-or-compound-source-place",
+    "Jølster, Sogn og Fjordane": "uncertain-or-compound-source-place",
+    "Kviteseid ?, Telemark": "uncertain-or-compound-source-place",
+    "Kviteseid?, Telemark": "uncertain-or-compound-source-place",
+    "Kvitseid? Telemark": "uncertain-or-compound-source-place",
+    "Lårdal (?), Telemark": "uncertain-or-compound-source-place",
+    "Lårdal ?, Telemark": "uncertain-or-compound-source-place",
+    "Lårdal og Seljord, Telemark": "uncertain-or-compound-source-place",
+    "Lårdal? Telemark": "uncertain-or-compound-source-place",
+    "Lårdal?, Telemark": "uncertain-or-compound-source-place",
+    "Mo (el. Lårdal?), Telemark": "uncertain-or-compound-source-place",
+    "Mo eller Lårdal, Telemark": "uncertain-or-compound-source-place",
+    "Mo? Telemark": "uncertain-or-compound-source-place",
+    "Mo?, Telemark": "uncertain-or-compound-source-place",
+    "Nissedal ?, Telemark": "uncertain-or-compound-source-place",
+    "Norderhov, Sør-Aurdal, Oppland eller Buskerud": "uncertain-or-compound-source-place",
+    "Nordmøre, Møre og Romsdal": "uncertain-or-compound-source-place",
+    "Oppland og Buskerud": "uncertain-or-compound-source-place",
+    "Rauland (?), Telemark": "uncertain-or-compound-source-place",
+    "Rauland ?, Telemark": "uncertain-or-compound-source-place",
+    "Rauland?, Telemark": "uncertain-or-compound-source-place",
+    "Rauland?, Telemark.": "uncertain-or-compound-source-place",
+    "S(L?)illeherred": "uncertain-or-compound-source-place",
+    "Seljord ?, Telemark": "uncertain-or-compound-source-place",
+    "Seljord eller Grungedal, Telemark": "uncertain-or-compound-source-place",
+    "Seljord?, Telemark": "uncertain-or-compound-source-place",
+    "Setesdal(?) A-Agder": "uncertain-or-compound-source-place",
+    "Setesdal(?), A-Agder": "uncertain-or-compound-source-place",
+    "Setesdal? Aust-Agder": "uncertain-or-compound-source-place",
+    "Skafså, Mo/ Lårdal, Telemark": "uncertain-or-compound-source-place",
+    "Skafså, Mo/Lårdal, Telemark": "uncertain-or-compound-source-place",
+    "Sogn og Fjordane": "uncertain-or-compound-source-place",
+    "Sogn og Fjordene, Sunnfjord?": "uncertain-or-compound-source-place",
+    "Sogndal, Rogaland?": "uncertain-or-compound-source-place",
+    "Sunnfjord, Sogn og Fjordane": "uncertain-or-compound-source-place",
+    "Sunnfjord? Sogn og Fjordane": "uncertain-or-compound-source-place",
+    "Sunnmøre, Møre og Romsdal": "uncertain-or-compound-source-place",
+    "Systran, Leikanger, Sogn og Fjordane": "uncertain-or-compound-source-place",
+    "Telemark?": "uncertain-or-compound-source-place",
+    "Todal, Surnadal, Møre og Romsdal, ": "uncertain-or-compound-source-place",
+    "Trondheim? Sør-Trøndelag.": "uncertain-or-compound-source-place",
+    "Trondheim?, Sør-Trøndelag": "uncertain-or-compound-source-place",
+    "Tveitstøl i Åseral / Holsa i Veum": "uncertain-or-compound-source-place",
+    "Ulvik?": "uncertain-or-compound-source-place",
+    "Uten lokalisering": "non-localisable-source-place",
+    "Uten lokalitet": "non-localisable-source-place",
+    "Vestfold?": "uncertain-or-compound-source-place",
+    "Vestlandet?": "uncertain-or-compound-source-place",
+    "Vinje?, Telemark": "uncertain-or-compound-source-place",
+    "trolig Lårdal, Telemark": "uncertain-or-compound-source-place",
+    "trolig fra Tjørsvåg, Egersund, Vest-Agder": "uncertain-or-compound-source-place",
+    "truleg Seljord, Telemark": "uncertain-or-compound-source-place",
+    "truleg Telemark": "uncertain-or-compound-source-place",
+    "truleg Øystre Slidre, Opland": "uncertain-or-compound-source-place",
+    "ukjent": "non-localisable-source-place",
+    "ukjent.": "non-localisable-source-place",
+    "uten lokalisering": "non-localisable-source-place",
+    "uten lokalitet": "non-localisable-source-place",
+    "uten lokalitet / Værdalen": "uncertain-or-compound-source-place",
+    "uten lokalitet, Telemark": "non-localisable-source-place",
+    "uten lokalitet.": "non-localisable-source-place",
+    "Ålvundeid, Møre og Romsdal": "uncertain-or-compound-source-place",
+    "Østerdalen?": "uncertain-or-compound-source-place",
+    "Aal, Hallingdal": "no-exact-name-match",
+    "Aamaas, Drangedal, Telemark": "no-exact-name-match",
+    "Akershus": "multiple-exact-name-matches",
+    "Alversund, Hordaland": "source-context-not-confirmed",
+    "Asker, Lier, Akershus": "source-context-not-confirmed",
+    "Aurdal, Valdres": "source-context-not-confirmed",
+    "Aurskog, A-Hus": "source-context-not-confirmed",
+    "Aurskog, Romerike, Akershus": "source-context-not-confirmed",
+    "Aust - Telemark": "no-exact-name-match",
+    "Aust-Agder": "no-exact-name-match",
+    "Aust-Telemark": "no-exact-name-match",
+    "Austad": "multiple-exact-name-matches",
+    "Austad, Byggland, Sætesdal": "source-context-not-confirmed",
+    "Austad, Setesdal, Aust-Agder": "source-context-not-confirmed",
+    "Austad, Sætesdal": "source-context-not-confirmed",
+    "Austad i Bygland, Aust-Agder": "no-exact-name-match",
+    "(Austnaa), Kviteseid, Telemark": "no-exact-name-match",
+    " Berg, Østfold": "multiple-exact-name-matches",
+    "Berg, Østfold": "multiple-exact-name-matches",
+    "Bjerkrei(m), Rogaland.": "no-exact-name-match",
+    "Bjerkreim, Rogaland": "specific-feature-without-municipality-context",
+    "Borggren, Fyresdal, Telemark": "no-exact-name-match",
+    "Brandval, Hedemark.": "source-context-not-confirmed",
+    "Brandval, Hedmark": "source-context-not-confirmed",
+    "Brandval, Solør, Hedemark": "source-context-not-confirmed",
+    "Brandvold, Hedmark": "no-exact-name-match",
+    "Brunkeberg i Kviteseid, Telemark": "no-exact-name-match",
+    "Brunkebjerg, Kviteseid, Telemark": "no-exact-name-match",
+    "Bukkegrend, Seljord, Telemark": "no-exact-name-match",
+    "Bygland": "multiple-exact-name-matches",
+    "Bygland, (Austad), Aust-Agder": "source-context-not-confirmed",
+    "Bygland, A-Agder": "source-context-not-confirmed",
+    "Bygland, Aust - Agder": "source-context-not-confirmed",
+    "Bygland, Aust-Agder": "source-context-not-confirmed",
+    "Bygland, Aust-Agder.\n": "source-context-not-confirmed",
+    "Bygland, Setedsdal, Aust-Agder": "source-context-not-confirmed",
+    "Bygland, Setesdal": "source-context-not-confirmed",
+    "Bygland, Setesdal, Aust Agder": "source-context-not-confirmed",
+    "Bygland, Setesdal, Aust-Agder": "source-context-not-confirmed",
+    "Bygland, Sætesdal": "source-context-not-confirmed",
+    "Bygland, Sætesdal, Aust-Agder": "source-context-not-confirmed",
+    "\nBykle, Setesdal, Aust-Agder": "source-context-not-confirmed",
+    " Bykle,\nSetesdal, Aust-Agder.": "source-context-not-confirmed",
+    " Bykle, A-Agder": "source-context-not-confirmed",
+    " Bykle, Setesdal": "source-context-not-confirmed",
+    " Bykle, Setesdal, Aust-Agder": "source-context-not-confirmed",
+    "Bykle, A-Agder": "source-context-not-confirmed",
+    "Bykle, A.- Agder": "source-context-not-confirmed",
+    "Bykle, A.-Agder": "source-context-not-confirmed",
+    "Bykle, Aust - Agder": "source-context-not-confirmed",
+    "Bykle, Aust-Agder": "source-context-not-confirmed",
+    "Bykle, Setedal, A-Agder": "source-context-not-confirmed",
+    "Bykle, Setesdal": "source-context-not-confirmed",
+    "Bykle, Setesdal, A - Agder": "source-context-not-confirmed",
+    "Bykle, Setesdal, A-Agder": "source-context-not-confirmed",
+    "Bykle, Setesdal, Agd.": "source-context-not-confirmed",
+    "Bykle, Setesdal, Aust-Agder": "source-context-not-confirmed",
+    "Bykle, Setesdal, Austagder": "source-context-not-confirmed",
+    "Bykle, Valle, Setesdal, A-Agder": "source-context-not-confirmed",
+    "Bykle Setesdal A.- Agder": "no-exact-name-match",
+    "Bykle. A. - Agder": "no-exact-name-match",
+    "Byrte, Mo, Telemark": "no-exact-name-match",
+    "Bærum": "multiple-exact-name-matches",
+    "Bö, Telemark": "no-exact-name-match",
+    "Böherad, Telemark": "no-exact-name-match",
+    "Böverdalen, Lom, Opland": "no-exact-name-match",
+    "Bø, Eidsborg, Telemark": "source-context-not-confirmed",
+    "Bø, Telemark": "multiple-exact-name-matches",
+    "Bø, Telemark.": "multiple-exact-name-matches",
+    "Bø Telemark": "no-exact-name-match",
+    "Bøherad, Telemark": "no-exact-name-match",
+    "Bøherad, Telemark.": "no-exact-name-match",
+    "Bøherad Telemark": "no-exact-name-match",
+    "Bøverdal, Lom, Oppland": "no-exact-name-match",
+    " Bøverdalen, Oppland": "source-context-not-confirmed",
+    "Bøverdalen, Oppland": "source-context-not-confirmed",
+    "Chra.": "no-exact-name-match",
+    "Christiania": "no-exact-name-match",
+    "Dalane": "multiple-exact-name-matches",
+    "Dalane, Kviteseid, Telemark": "source-context-not-confirmed",
+    "Dalane i Kviteseid, Telemark": "no-exact-name-match",
+    "Dalanne": "no-exact-name-match",
+    "Dovre, Oppland": "source-context-not-confirmed",
+    "Dønna, Nordland": "multiple-exact-name-matches",
+    "Edland": "multiple-exact-name-matches",
+    "Eidsberg, Lårdal, Telemark": "no-exact-name-match",
+    "(Eidsborg), Lårdal, Telemark": "source-context-not-confirmed",
+    "Eidsborg, Laardal, Telemark": "source-context-not-confirmed",
+    "Eidsborg, Lårdal": "source-context-not-confirmed",
+    "Eidsborg, Lårdal, Telemark": "source-context-not-confirmed",
+    "Eidsborg, Lårdal, Telemark.": "source-context-not-confirmed",
+    "Eidsborg, Telemark": "specific-feature-without-municipality-context",
+    "Eidsborg i Lårdal, Telemark": "no-exact-name-match",
+    "Eidskog, Hedmark": "source-context-not-confirmed",
+    "Eikebygd": "no-exact-name-match",
+    "Eiken, Vest-Agder": "source-context-not-confirmed",
+    "Evje, Aust-Agder": "source-context-not-confirmed",
+    "Exingedalen": "no-exact-name-match",
+    "Feiring, Akershus": "multiple-exact-name-matches",
+    "Felland, Mo, Telemark": "source-context-not-confirmed",
+    "Fergus Fall, Minnesota, U. S. A.": "no-exact-name-match",
+    "Finnmark.": "specific-feature-without-municipality-context",
+    "Finsland, Vest-Agder": "source-context-not-confirmed",
+    " Fjotland, Vest-Agder": "source-context-not-confirmed",
+    "Fjotland, Lister": "source-context-not-confirmed",
+    "Fjotland, Vest-Agder": "source-context-not-confirmed",
+    "Flatdal. Seljord Telemark": "no-exact-name-match",
+    "Flateland, Vinje, Telemark": "source-context-not-confirmed",
+    "Fljotland": "no-exact-name-match",
+    "Froland, Mo, Telemark": "source-context-not-confirmed",
+    "(Fyresdal, Telemark), Buffalo River, Minnesota, U.S.A": "source-context-not-confirmed",
+    "(Fyresdal, Telemark), Buffalo River, Minnsota, USA": "source-context-not-confirmed",
+    "Fyresdal, Vrådal": "source-context-not-confirmed",
+    "Fyresdal, Vrådal, Telemark": "source-context-not-confirmed",
+    "Fyresdal, f. i Skafså, Telemark": "source-context-not-confirmed",
+    "Førde, Søndfjord": "source-context-not-confirmed",
+    "Gjerdrum, Akershus.": "multiple-exact-name-matches",
+    "Gjøvdal, Aust-Agder": "source-context-not-confirmed",
+    "Gjøvdal, Aust-Agder, Seljord, Telemark": "source-context-not-confirmed",
+    "Gjøvdal, Kviteseid, Telemark": "source-context-not-confirmed",
+    "Gjøvdal, Vest-Agder": "source-context-not-confirmed",
+    "Gol, Hallingdal, Buskerud": "source-context-not-confirmed",
+    "Gol i Hallingdal, Buskerud": "no-exact-name-match",
+    "Gransherred, Telemark": "no-exact-name-match",
+    "Grue, Hedemark.": "source-context-not-confirmed",
+    "Grue, Hedmark": "source-context-not-confirmed",
+    "Grue, Solør, Hedmark": "source-context-not-confirmed",
+    " Grungedal, Vinje, Telemark": "multiple-exact-name-matches",
+    "Grungedal": "multiple-exact-name-matches",
+    "Grungedal, Aust-Agder": "source-context-not-confirmed",
+    "Grungedal, Telemark": "multiple-exact-name-matches",
+    "Grungedal, Vinje Telemark": "source-context-not-confirmed",
+    "Grungedal, Vinje, Telemark": "multiple-exact-name-matches",
+    "Grungedal i Vinje, Telemark": "no-exact-name-match",
+    "Gudbrandsdalen": "multiple-exact-name-matches",
+    "Hallingdalen": "ambiguous-between-hallingdal-and-agder-homonym",
+    "Halsnøy i Fjelberg, Hordaland": "no-exact-name-match",
+    "Hamar, Hedmark": "source-context-not-confirmed",
+    " Hardanger, Hordaland": "source-context-not-confirmed",
+    "Hardanger": "multiple-exact-name-matches",
+    "Hardanger, Hordaland": "source-context-not-confirmed",
+    "Haus, Hordaland": "source-context-not-confirmed",
+    "Haus, Nordhordaland": "source-context-not-confirmed",
+    "Hedemark": "no-exact-name-match",
+    "Heidal, Oppland": "source-context-not-confirmed",
+    "Heiddal, Telemark": "no-exact-name-match",
+    "Herøy, Hareid, Mo i Rana": "source-context-not-confirmed",
+    "Heskestad": "multiple-exact-name-matches",
+    "Heskestad, Rogaland": "specific-feature-without-municipality-context",
+    "Heskestad i Dalarne, Rogaland": "no-exact-name-match",
+    "Hjardal, Telemark": "no-exact-name-match",
+    "Hjartdal, Aust - Telemark": "source-context-not-confirmed",
+    " Hoff, Solör, Hedemark": "source-context-not-confirmed",
+    "Hollsæ i Veum, Fyresdal, Telemark": "no-exact-name-match",
+    "Holme Gjeld": "no-exact-name-match",
+    "(Hovden), Bykle, Aust-Agder": "multiple-exact-name-matches",
+    " Hussrøye, Fyresdal, Telemark": "no-exact-name-match",
+    "Hylestad, Aust-Agder": "source-context-not-confirmed",
+    "Hægebostad, Vest-Agder.": "source-context-not-confirmed",
+    "Høgdalsmo, Lårdal, Telemark": "no-exact-name-match",
+    "Høgdalsmo, Telemark": "no-exact-name-match",
+    "Høidalsmo, Lårdal, Telemark": "no-exact-name-match",
+    "Høidalsmo, Telemark": "no-exact-name-match",
+    " Høydalsmo, Lårdal, Telemark": "source-context-not-confirmed",
+    "(Høydalsmo), Lårdal, Telemark.": "source-context-not-confirmed",
+    "Høydalsmo, Laardal, Telemark": "source-context-not-confirmed",
+    "Høydalsmo, Lårdal, Telemark": "source-context-not-confirmed",
+    "Iveland, Aust-Agder": "source-context-not-confirmed",
+    "Jarlsberg, Vestfold": "specific-feature-without-municipality-context",
+    "Jæren": "multiple-exact-name-matches",
+    "Kastedalen, Mo, Telemark": "source-context-not-confirmed",
+    "Kinsarvik, Hordaland": "source-context-not-confirmed",
+    "Kleivegrend, Fyresdal, Telemark": "source-context-not-confirmed",
+    "Kleivgrenn, Fyresdal, Telemark": "no-exact-name-match",
+    "Kleivi, Byrte, Mo, Telemark": "source-context-not-confirmed",
+    "(Kolberg), Lårdal, Telemark": "source-context-not-confirmed",
+    "Kolbu, Oppland": "source-context-not-confirmed",
+    "Kollevold i Spind, Farsund": "no-exact-name-match",
+    "Kristiania": "no-exact-name-match",
+    "Kristiansand, Vest-Agder": "source-context-not-confirmed",
+    "Kvam, Hordaland": "source-context-not-confirmed",
+    "Kvam i Fron, Opland": "no-exact-name-match",
+    "Kvam i Nord -Fron, Oppland": "no-exact-name-match",
+    "Kvinesdal, Vest-Agder": "source-context-not-confirmed",
+    "Kvinesdal, Vest-Agder.": "source-context-not-confirmed",
+    "Kviteseid, (el. Seljord), Telemark": "source-context-not-confirmed",
+    "Kviteseid, Seljord, Telemark": "source-context-not-confirmed",
+    "Kviteseid el. Vraadal, Telemark": "no-exact-name-match",
+    "Kvitseid, Telemark": "no-exact-name-match",
+    "Kåsi, Tuddal, Hjartdal, Telemark": "source-context-not-confirmed",
+    "Laardal, Telemark": "no-exact-name-match",
+    "Laardal, Telemark.": "no-exact-name-match",
+    "Land, Oppland": "source-context-not-confirmed",
+    "Leer, Krødsherad, Telemark": "no-exact-name-match",
+    "Lestja, Opland": "no-exact-name-match",
+    "Li": "multiple-exact-name-matches",
+    "Lillesand, Aust-Agder": "source-context-not-confirmed",
+    "Lintveit, Brunkeberg, Kviteseid, Telemark": "source-context-not-confirmed",
+    "Lintveit, Brunkeberg, Telemark": "source-context-not-confirmed",
+    "Lintveit, Brunkenberg, Kviteseid, Telemark": "source-context-not-confirmed",
+    "Lisle, Tovdal": "source-context-not-confirmed",
+    "Lisle-Tovdal": "no-exact-name-match",
+    "Lista, Vest-Agder": "source-context-not-confirmed",
+    "Lista, Vest-Agder.": "source-context-not-confirmed",
+    "Lofthus, Tuddal, Hjartdal, Telemark": "source-context-not-confirmed",
+    "Lognevasdalen, Åserall, Vest-Agder": "no-exact-name-match",
+    " Lognevassdalen, Aaseral, Vest-Agder": "no-exact-name-match",
+    "Lognevassdalen, Åseral, Vest-Agder": "no-exact-name-match",
+    "Lom, Opland": "source-context-not-confirmed",
+    "Lom, Oppland": "source-context-not-confirmed",
+    "Lunde i Telemark": "no-exact-name-match",
+    "Lårdal, Eidsborg": "source-context-not-confirmed",
+    "Lårdal, Tel.": "source-context-not-confirmed",
+    "Lårdal Telemark": "no-exact-name-match",
+    "Løten, Hedemark": "source-context-not-confirmed",
+    "Løten, Hedmark": "source-context-not-confirmed",
+    "MO, Telemark": "multiple-exact-name-matches",
+    "Mandalen, Vest-Agder": "source-context-not-confirmed",
+    "Manheimstrand, Telemark": "no-exact-name-match",
+    " Mannsverk ( ved Ripilen ), Mo, Telemark": "no-exact-name-match",
+    "Masfjord, Hordaland": "no-exact-name-match",
+    "Midt-Telemark": "no-exact-name-match",
+    "Minnesota, U.S.A": "no-exact-name-match",
+    "Mjøsstrand, Rauland, Telemark": "source-context-not-confirmed",
+    "Mjøsstrand, Telemark": "source-context-not-confirmed",
+    "\nMo, Telemark": "multiple-exact-name-matches",
+    " Mo, Telemark": "multiple-exact-name-matches",
+    "Mo": "multiple-exact-name-matches",
+    "Mo, (Skafså), Telemark": "source-context-not-confirmed",
+    "Mo, Skafså, Telemark": "source-context-not-confirmed",
+    "Mo, Telemark": "multiple-exact-name-matches",
+    "Mo, Telemark\n": "multiple-exact-name-matches",
+    "Mo, Telemark.": "multiple-exact-name-matches",
+    "Mo (f. i Lårdal), Telemark": "no-exact-name-match",
+    "Mo - Skafså, Telemark": "no-exact-name-match",
+    "Mo Telemark": "no-exact-name-match",
+    "Mo i Telemark": "no-exact-name-match",
+    "Mo. Telemark": "no-exact-name-match",
+    "Moland": "multiple-exact-name-matches",
+    "Moland, Aust-Agder": "source-context-not-confirmed",
+    "Moland, Fyresdal": "source-context-not-confirmed",
+    "Moland, Fyresdal, Telemark": "source-context-not-confirmed",
+    "Moland, Fyresdal, Telemark.": "source-context-not-confirmed",
+    "Moland, Telemark": "multiple-exact-name-matches",
+    " Moland Fyresdal, Telemark": "no-exact-name-match",
+    "Moland i Fyresdal, Telemark": "no-exact-name-match",
+    "Moland i Fyresdal, Telemark.": "no-exact-name-match",
+    "Morgedal, Kviteseid Telemark": "source-context-not-confirmed",
+    "(Møsstrand), Tinn, Telemark": "no-exact-name-match",
+    "Møsstrand, Rauland, Telemark": "no-exact-name-match",
+    "Møsstrond, Rauland, Telemark": "source-context-not-confirmed",
+    "Møstrand, Rauland, Telemark": "no-exact-name-match",
+    "Namdalseid, Nord-Trøndelag": "source-context-not-confirmed",
+    "\"Nedre Thelemarken\"": "no-exact-name-match",
+    "Nes, Akershus": "multiple-exact-name-matches",
+    "Nes, Sauherad, Telemark": "source-context-not-confirmed",
+    "Nes, Vest-Agder": "source-context-not-confirmed",
+    "Nissedal, Kviteseid, Telemark": "source-context-not-confirmed",
+    "Nissedal, Telemark": "multiple-exact-name-matches",
+    "Nissedal, Telemark.": "multiple-exact-name-matches",
+    "Nissedal el. Fyresdal, Telemark": "no-exact-name-match",
+    "Nord-Aurdal, Valdres, Oppland": "no-exact-name-match",
+    "Nord-Odal": "no-exact-name-match",
+    "Nord-Odal.": "no-exact-name-match",
+    "Nord-Trøndelag": "no-exact-name-match",
+    "Nordhordaland": "no-exact-name-match",
+    "Nuten, Brunkeberg, Kviteseid, Telemark": "source-context-not-confirmed",
+    " Nuten Lintveit, Brunkeberg, Kviteseid, Telemark": "no-exact-name-match",
+    "Oppedal, Ullensvang, Hordaland": "source-context-not-confirmed",
+    "Rauland (Øyfjell), Telemark": "no-exact-name-match",
+    " Rauland el. Seljord Telemark": "no-exact-name-match",
+    "Rauland el. Vinje, Telemark": "no-exact-name-match",
+    "Rysstad, Valle, Aust-Agder": "multiple-exact-name-matches",
+    "Rysstad, Valle, Setesdal": "multiple-exact-name-matches",
+    "Røros, Sør-Trøndelag": "source-context-not-confirmed",
+    "S. Trondhjem": "no-exact-name-match",
+    "Sande, Sunnmøre": "source-context-not-confirmed",
+    "Sandefjord Vestfold": "no-exact-name-match",
+    "Sandland, Telemark": "multiple-exact-name-matches",
+    "Sandvik, Mo, Telemark": "source-context-not-confirmed",
+    "Saude, Sauherad, Telemark": "source-context-not-confirmed",
+    "Saude, Telemark": "source-context-not-confirmed",
+    "Sauherad, Telemark": "no-exact-name-match",
+    "Sauherad el. Tinn, Telemark": "no-exact-name-match",
+    "Sauland, Hjartdal, Telemark": "multiple-exact-name-matches",
+    "Sauland, Hjartdal, Telemark.": "multiple-exact-name-matches",
+    "Sauland, Telemark": "multiple-exact-name-matches",
+    "Sauland i Hjartdal, Telemark": "no-exact-name-match",
+    "Seljor, Telemark": "no-exact-name-match",
+    " Seljord, Flatdal, Telemark": "source-context-not-confirmed",
+    " Seljord, Telemark": "multiple-exact-name-matches",
+    "Seljord": "multiple-exact-name-matches",
+    "Seljord, Kviteseid, Telemark": "source-context-not-confirmed",
+    "Seljord, Tel.": "source-context-not-confirmed",
+    "Seljord, Telemark": "multiple-exact-name-matches",
+    "Seljord, Telemark\n": "multiple-exact-name-matches",
+    "Seljord, Telemark.": "multiple-exact-name-matches",
+    "Seljord Telemark": "no-exact-name-match",
+    "(Seljord) Kviteseid, Telemark": "no-exact-name-match",
+    "Sellgjord, Telemark": "no-exact-name-match",
+    "Setesdal": "multiple-exact-name-matches",
+    "Setesdal, A-Agder": "source-context-not-confirmed",
+    "Setesdal, Aust-Agder": "source-context-not-confirmed",
+    "Setesdal, Vest-Agder": "source-context-not-confirmed",
+    "Sigdal, Buskerud": "no-exact-name-match",
+    " Sirdal, Vest-Agder": "source-context-not-confirmed",
+    "Sirdal, Aust-Agder": "source-context-not-confirmed",
+    "Sirdal, Vest-Agder": "source-context-not-confirmed",
+    "Sirdal, Vest-Agder.": "source-context-not-confirmed",
+    "Skafsaa, Mo,\nTelemark.": "no-exact-name-match",
+    "Skafsaa, Mo, Laardal, Telemark": "no-exact-name-match",
+    "Skafsaa, Mo, Telemark": "no-exact-name-match",
+    " Skafså, Mo, Telemark": "source-context-not-confirmed",
+    "Skafså, Mo": "source-context-not-confirmed",
+    "Skafså, Mo, Lårdal, Telemark": "source-context-not-confirmed",
+    "Skafså, Mo, Telemark": "source-context-not-confirmed",
+    "Skafså, Mo, Telemark.": "source-context-not-confirmed",
+    "Skafså, Mo. Telemark": "source-context-not-confirmed",
+    "Skafså, Moe, Telemark": "source-context-not-confirmed",
+    "Skafså, Telemark": "multiple-exact-name-matches",
+    "Skafså i Mo, Telemark": "no-exact-name-match",
+    "Skåmedal, Bygland, Setesdal": "multiple-exact-name-matches",
+    "Skåmedal, Bygland, Setesdal, A-Agder": "multiple-exact-name-matches",
+    "Skåmedal, Bygland, Sætesdal": "multiple-exact-name-matches",
+    "Slidre, Opland": "source-context-not-confirmed",
+    "Slidre, Valdres, Opland": "source-context-not-confirmed",
+    "Slidre i Valdres, Oppland": "no-exact-name-match",
+    "Sokndal, Rogaland": "administrative-feature-without-area-geometry",
+    " Solør": "multiple-exact-name-matches",
+    "Solør": "multiple-exact-name-matches",
+    "Solør, Hedmark": "source-context-not-confirmed",
+    "Sparbu, Nord-Tröndelag": "source-context-not-confirmed",
+    "Stokklannshua, Telemark": "no-exact-name-match",
+    "Stord, Hordaland": "source-context-not-confirmed",
+    "Stord, Hordeland": "source-context-not-confirmed",
+    "Stord, Sunnhordland": "source-context-not-confirmed",
+    "Stord Hordaland": "no-exact-name-match",
+    "Stranden, Sunnmøre": "source-context-not-confirmed",
+    "Strøget Kvikne-Hedalen": "no-exact-name-match",
+    "Suldal, Rogaland": "multiple-exact-name-matches",
+    "Suldal, Telemark": "source-context-not-confirmed",
+    "Sundherad Telemark": "no-exact-name-match",
+    "Sæbryggje": "no-exact-name-match",
+    "Sætersdalen": "multiple-exact-name-matches",
+    "Sætesdal": "no-exact-name-match",
+    "Sætesdal, A.-Agder": "no-exact-name-match",
+    "Sætesdal, Aust-Agder": "no-exact-name-match",
+    "Søndfjord": "no-exact-name-match",
+    "Sør-Odal, Hedmark": "no-exact-name-match",
+    "Søre Helgeland, Nordland": "no-exact-name-match",
+    "Sørfolden": "no-exact-name-match",
+    "Sørkedalen, (Ringerike), Akershus": "source-context-not-confirmed",
+    "Sørkedalen, Akershus": "source-context-not-confirmed",
+    " Sørum, Romerike, Akershus": "source-context-not-confirmed",
+    "Sørum, Akershus": "multiple-exact-name-matches",
+    "\nTelemark": "multiple-exact-name-matches",
+    " Telemark": "multiple-exact-name-matches",
+    "Telemark": "multiple-exact-name-matches",
+    "Telemark, Seljord": "administrative-feature-without-area-geometry",
+    "Telemark.": "multiple-exact-name-matches",
+    "Tinn, Telemark": "multiple-exact-name-matches",
+    "Tjøme el. Lista": "no-exact-name-match",
+    "Tonstad, Sudal": "source-context-not-confirmed",
+    "Tovdal, Aust-Agder": "source-context-not-confirmed",
+    "Trondenes, Troms.": "source-context-not-confirmed",
+    "Trysil, Hedmark": "source-context-not-confirmed",
+    "Ullensvang, Hordaland": "source-context-not-confirmed",
+    "Ulnes, Valdres": "source-context-not-confirmed",
+    "Uvdalsheia, Bøherad, Telemark": "source-context-not-confirmed",
+    "VOLDA, SOGN": "source-context-not-confirmed",
+    " Valdres, Oppland": "source-context-not-confirmed",
+    "Valdres": "multiple-exact-name-matches",
+    "Valdres, Opland": "source-context-not-confirmed",
+    "Valdres, Oppland": "source-context-not-confirmed",
+    "Valdres. Opland": "no-exact-name-match",
+    "Valle, Aust-Agder": "source-context-not-confirmed",
+    "Valle, Setesdal": "source-context-not-confirmed",
+    "Valle, Setesdal, Aust-Agder": "source-context-not-confirmed",
+    "Vang, Valdres": "source-context-not-confirmed",
+    "Vang i Valdres, Opland": "no-exact-name-match",
+    "Velfjord, Nordland": "no-exact-name-match",
+    "Vest - Agder": "no-exact-name-match",
+    "Vest Agder": "no-exact-name-match",
+    "Vest-Agder": "administrative-feature-without-area-geometry",
+    "Vest-Telemark": "no-exact-name-match",
+    "Vest-Telemark.": "no-exact-name-match",
+    "Vestfold": "no-exact-name-match",
+    "Vestlandet": "multiple-exact-name-matches",
+    "Veum": "multiple-exact-name-matches",
+    "Veum, Fyrendal, Telemark": "source-context-not-confirmed",
+    "Veum i Fyresdal, Telemark": "no-exact-name-match",
+    " Vinje, Telemark": "multiple-exact-name-matches",
+    "Vinje, Grungedal, Telemark": "source-context-not-confirmed",
+    "Vinje, Mo, Telemark": "source-context-not-confirmed",
+    "Vinje, Telemark": "multiple-exact-name-matches",
+    "Vinje. Telemark": "no-exact-name-match",
+    "Volda, Sunnmøre": "source-context-not-confirmed",
+    "Voss, Hordaland": "source-context-not-confirmed",
+    "Vraadal, Kviteseid, Telemark": "no-exact-name-match",
+    " Vrådal, Telemark": "specific-feature-without-municipality-context",
+    "Vrådal, Kvitseid, Telemark": "source-context-not-confirmed",
+    "Vrådal, Telemark": "specific-feature-without-municipality-context",
+    "Vrådal i Kviteseid, Telemark": "no-exact-name-match",
+    "Vrårdal, Kviteseid, Telemark": "no-exact-name-match",
+    "Vårdal, Kviteseid, Telemark": "source-context-not-confirmed",
+    "a) Voss, Hordaland. b) Valdres, Opland": "no-exact-name-match",
+    "fraa Bygland i Sætesdal": "no-exact-name-match",
+    "i Skafså, Mo, Telemark": "no-exact-name-match",
+    "i Spind, Farsund": "no-exact-name-match",
+    "ikke nærere lokalisert": "no-exact-name-match",
+    "ikkje lokalisert": "no-exact-name-match",
+    "ikkje lokalisert.": "no-exact-name-match",
+    "søndre Osen, Trysil, Hedmark": "no-exact-name-match",
+    "ukjent lokalitet": "no-exact-name-match",
+    "ukjent lokalitet.": "no-exact-name-match",
+    "urten lokalisering": "no-exact-name-match",
+    "uten lokaliet": "no-exact-name-match",
+    "vest i Moland, Fyresdal, Telemark": "no-exact-name-match",
+    "Ådneram, Øvre Sirdal, Vest-Agder": "source-context-not-confirmed",
+    "Ålvundeid": "no-exact-name-match",
+    "Åmli, Aust-Agder": "source-context-not-confirmed",
+    "Åmli, Lisle, Tovdal, Aust-Agder": "source-context-not-confirmed",
+    "Åse, Bø, Telemark": "source-context-not-confirmed",
+    "Åseral, Aust - Agder": "source-context-not-confirmed",
+    "Åseral, Vest - Agder": "source-context-not-confirmed",
+    "Åseral, Vest-Agder": "source-context-not-confirmed",
+    "Åseral, Vest-Agder.": "source-context-not-confirmed",
+    " Åserall, Vest-Agder": "no-exact-name-match",
+    "Åserål, Setesdal, Vest-Agder": "no-exact-name-match",
+    "Åsgrend, Mo i Telemark": "source-context-not-confirmed",
+    "Åsgrend, Mo, Telemark": "source-context-not-confirmed",
+    "Åsgrend i Mo, Telemark": "no-exact-name-match",
+    "Åsnal, Vest-Agder": "no-exact-name-match",
+    "Öyfjell, Rauland, Telemark": "no-exact-name-match",
+    "Öymark, Östfold": "no-exact-name-match",
+    "Østerdalen": "specific-feature-without-municipality-context",
+    "Østre Gausdal, Opland": "no-exact-name-match",
+    "Østre Slidre, Valdres, Oppland": "no-exact-name-match",
+    "Østre Slidre, Valdres, Oppland.": "no-exact-name-match",
+    "Øverland, Seljord, Telemark": "multiple-exact-name-matches",
+    "Øvre Eksingedal, Evanger, Hordaland": "no-exact-name-match",
+    "Øyann, Veum, Fyresdal, Telemark": "no-exact-name-match",
+    "Øyfjell, Rauland, Telemark": "source-context-not-confirmed",
+    "Øyfjell, Telemark": "multiple-exact-name-matches",
+    "Øymark, Østfold": "no-exact-name-match"
+  }
+}

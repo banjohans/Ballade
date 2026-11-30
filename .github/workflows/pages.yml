@@ -1,0 +1,42 @@
+name: Publiser Balladearkivet
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set saman nettsida
+        run: |
+          mkdir -p _site/data/derived
+          cp index.html _site/
+          cp -R assets _site/
+          cp data/derived/archive-data.js data/derived/area-index.js _site/data/derived/
+          cp -R data/source _site/data/
+          touch _site/.nojekyll
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4

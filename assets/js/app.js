@@ -1,0 +1,3278 @@
+"use strict";
+
+(() => {
+  const archiveDataset = window.archiveDataset;
+  if (!Array.isArray(archiveDataset?.records)) {
+    const message =
+      "Den lokale arkivindeksen manglar. Køyr python3 tools/import_archive.py --apply frå prosjektmappa.";
+    const notice = document.querySelector(".notice");
+    if (notice) {
+      notice.textContent = message;
+      notice.setAttribute("role", "alert");
+    }
+    document.getElementById("home")?.replaceChildren();
+    throw new Error(message);
+  }
+  const records = archiveDataset.records;
+  const areaIndex = window.archiveAreaIndex ?? { areas: {}, placeAreas: {} };
+  const areaByKey = new Map(
+    Object.values(areaIndex.areas ?? {}).map((area) => [
+      area.key,
+      { ...area, records: new Set(), directRecords: [], rawPlaces: new Set() },
+    ]),
+  );
+  const areaLevelNames = {
+    county: "fylke",
+    region: "region",
+    municipality: "kommune",
+  };
+  function recordAreaAssignment(record) {
+    return record.place ? (areaIndex.placeAreas?.[record.place] ?? null) : null;
+  }
+  function recordArea(record) {
+    const key = recordAreaAssignment(record)?.areaKey;
+    return key ? (areaByKey.get(key) ?? null) : null;
+  }
+  function recordCounties(record) {
+    const counties = new Set();
+    const area = recordArea(record);
+    if (area?.county) counties.add(area.county);
+    for (const match of record.geographyMatches ?? []) {
+      for (const county of match.counties ?? []) counties.add(county);
+    }
+    return [...counties];
+  }
+  for (const record of records) {
+    const area = recordArea(record);
+    if (!area) continue;
+    area.directRecords.push(record);
+    area.records.add(record);
+    area.rawPlaces.add(record.place);
+    const countyArea = area.county
+      ? areaByKey.get(`county:${area.county}`)
+      : null;
+    if (countyArea && countyArea !== area) {
+      countyArea.records.add(record);
+      countyArea.rawPlaces.add(record.place);
+    }
+    if (area.level === "municipality") {
+      for (const region of areaByKey.values()) {
+        if (region.level === "region" && region.members?.includes(area.label)) {
+          region.records.add(record);
+          region.rawPlaces.add(record.place);
+        }
+      }
+    }
+  }
+  const sortByBin = (left, right) =>
+    left.bin.localeCompare(right.bin, "nn-NO", { numeric: true });
+  window.initializeArchiveShell();
+  document.title = "Balladearkivet · digital rekonstruksjon";
+  const home = document.getElementById("home");
+  const hero = home.querySelector(".hero");
+  hero.querySelector(".examples")?.remove();
+  document.querySelector(".notice").textContent =
+    "Digital rekonstruksjon under utvikling. Kjeldematerialet vert bevart; geografiske koplingar er automatiske og ikkje manuelt kontrollerte.";
+  const mapButton = document.getElementById("mapBtn");
+  const oldShow = window.show;
+  const panes = ["home", "detail", "about", "geography", "classicArchive"];
+  let browseLetter = "";
+  let browsePeriod = "";
+  let browseCentury = "";
+  let browseTitle = "";
+  let browseUncertainDates = false;
+  let currentPane = "home";
+  let browseReturnState = null;
+  let geographyReturnState = null;
+  let classicReturnState = null;
+  let detailReturnState = null;
+  let selectedPlaceContext = null;
+  let activeRecord = null;
+  let map;
+  let mapReady;
+  let mapInitialization;
+  let draftMarker;
+  let draftPoint = null;
+  let selectedPlaceRecord = records[0];
+  const placeProposals = [];
+
+  const normalizeSearch = (value) =>
+    String(value ?? "")
+      .normalize("NFC")
+      .toLocaleLowerCase("nn")
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim();
+
+  function listedTitle(record) {
+    return (record.listAssertions ?? []).find(
+      (assertion) =>
+        typeof assertion.page_title === "string" &&
+        assertion.page_title.trim().length > 0,
+    )?.page_title;
+  }
+
+  // Source titles sometimes wrap the whole title in [ ] (editorial titles).
+  // Lists, sorting and headings use a bracket-free form; the raw title is
+  // still shown as the source title on the recipe page.
+  function indexTitle(title) {
+    if (typeof title !== "string") return title;
+    const wrapped = title.match(/^\s*\[([^\[\]]+)\]\s*(.*)$/s);
+    const cleaned = wrapped
+      ? `${wrapped[1]} ${wrapped[2]}`
+      : title.replace(/\[([^\[\]]+)\]/g, "($1)");
+    return (
+      cleaned
+        .replace(/[ \t]+/g, " ")
+        .replace(/\s*\?{2,}\s*$/, " (?)")
+        .trim() || title
+    );
+  }
+
+  function hasText(value) {
+    return typeof value === "string" && value.trim().length > 0;
+  }
+
+  // Order of title sources: archive H2 title, title in the archive's lists,
+  // and finally the singer's/collector's own title written in the recipe.
+  function sourceTitle(record) {
+    if (hasText(record.title)) return record.title;
+    const listed = listedTitle(record);
+    if (hasText(listed)) return listed;
+    if (hasText(record.originalTitle)) return record.originalTitle;
+    return null;
+  }
+
+  function displayTitle(record) {
+    const title = sourceTitle(record);
+    return title
+      ? indexTitle(title)
+      : `Utan tittel (TSB ${record.id.toUpperCase()})`;
+  }
+
+  function displayStanzaText(row) {
+    if (typeof row.displayText === "string") return row.displayText;
+    const characters = Array.from(String(row.text ?? ""));
+    const explicitBreaks = new Set(row.displayBreaks ?? []);
+    const lines = [""];
+    let pendingSpace = false;
+    for (let index = 0; index < characters.length; index += 1) {
+      if (explicitBreaks.has(index)) {
+        lines.push("");
+        pendingSpace = false;
+        continue;
+      }
+      const character = characters[index];
+      if (" \t\r\n\f".includes(character)) {
+        pendingSpace = true;
+        continue;
+      }
+      if (pendingSpace && lines[lines.length - 1]) {
+        lines[lines.length - 1] += " ";
+      }
+      lines[lines.length - 1] += character;
+      pendingSpace = false;
+    }
+    return lines.join("\n");
+  }
+
+  function boundedEditDistance(left, right, limit) {
+    if (Math.abs(left.length - right.length) > limit) return limit + 1;
+    let previous = Array.from(
+      { length: right.length + 1 },
+      (_, index) => index,
+    );
+    for (let leftIndex = 1; leftIndex <= left.length; leftIndex += 1) {
+      const current = [leftIndex];
+      let minimum = leftIndex;
+      for (let rightIndex = 1; rightIndex <= right.length; rightIndex += 1) {
+        const cost = left[leftIndex - 1] === right[rightIndex - 1] ? 0 : 1;
+        const value = Math.min(
+          current[rightIndex - 1] + 1,
+          previous[rightIndex] + 1,
+          previous[rightIndex - 1] + cost,
+        );
+        current.push(value);
+        minimum = Math.min(minimum, value);
+      }
+      if (minimum > limit) return limit + 1;
+      previous = current;
+    }
+    return previous[right.length];
+  }
+
+  const indexedRecords = records.map((record) => {
+    const listedTitles = (record.listAssertions ?? [])
+      .map((assertion) => assertion.page_title)
+      .filter(Boolean);
+    const fields = [
+      ["BIN", record.bin],
+      ["TSB", record.id],
+      ["Tittel", record.title],
+      ["Tittel i register", listedTitles.join("\n")],
+      ["Originaltittel", record.originalTitle],
+      ["Samlar", record.collector],
+      ["Kjeldeperson", record.person],
+      ["Stad", record.place],
+      ["Signatur", record.signature],
+      ["Tekst", record.rows.map((row) => row.text).join("\n")],
+      ["Kjeldeopplysningar", record.note],
+    ].filter(([, value]) => value !== null && value !== undefined);
+    const similarFields = fields
+      .filter(([name]) =>
+        [
+          "Tittel",
+          "Tittel i register",
+          "Originaltittel",
+          "Samlar",
+          "Kjeldeperson",
+          "Stad",
+        ].includes(name),
+      )
+      .map(([name, value]) => ({
+        name,
+        tokens: [...new Set(normalizeSearch(value).split(" ").filter(Boolean))],
+      }));
+    return {
+      record,
+      fields: fields.map(([name, value]) => ({
+        name,
+        value: normalizeSearch(value),
+      })),
+      similarFields,
+    };
+  });
+
+  function recordYears(record) {
+    return [
+      ...new Set(
+        (record.dateDecades ?? [])
+          .map((value) => Number.parseInt(value.match(/\d{4}/)?.[0] ?? "", 10))
+          .filter(Number.isFinite),
+      ),
+    ];
+  }
+
+  const dateBuckets = new Map();
+  const centuryBuckets = new Map();
+  for (const record of records) {
+    for (const year of recordYears(record)) {
+      const decadeStart = Math.floor(year / 10) * 10;
+      const decade = dateBuckets.get(decadeStart) ?? {
+        start: decadeStart,
+        end: decadeStart + 9,
+        records: new Set(),
+      };
+      decade.records.add(record);
+      dateBuckets.set(decadeStart, decade);
+
+      const centuryStart = Math.floor(year / 100) * 100;
+      const century = centuryBuckets.get(centuryStart) ?? {
+        start: centuryStart,
+        end: centuryStart + 99,
+        records: new Set(),
+      };
+      century.records.add(record);
+      centuryBuckets.set(centuryStart, century);
+    }
+  }
+
+  const datePeriods = [...dateBuckets.values()].sort(
+    (left, right) => left.start - right.start,
+  );
+  const dateCenturies = [...centuryBuckets.values()].sort(
+    (left, right) => left.start - right.start,
+  );
+
+  function findSearchMatch(entry, query, mode) {
+    for (const field of entry.fields) {
+      if (field.value.includes(query)) {
+        return {
+          score: field.name === "BIN" || field.name === "TSB" ? 1000 : 100,
+          reason: `Treff i ${field.name.toLocaleLowerCase("nn")}`,
+        };
+      }
+    }
+    if (mode !== "similar") return null;
+
+    const queryTokens = query.split(" ").filter(Boolean);
+    if (!queryTokens.length || queryTokens.length > 4) return null;
+    let totalDistance = 0;
+    let matchedField = "";
+    for (const queryToken of queryTokens) {
+      if (queryToken.length < 4) return null;
+      const maxDistance = queryToken.length >= 8 ? 2 : 1;
+      let bestDistance = maxDistance + 1;
+      let bestField = "";
+      for (const field of entry.similarFields) {
+        for (const candidate of field.tokens) {
+          const distance = boundedEditDistance(
+            queryToken,
+            candidate,
+            maxDistance,
+          );
+          if (distance < bestDistance) {
+            bestDistance = distance;
+            bestField = field.name;
+          }
+        }
+      }
+      if (bestDistance > maxDistance) return null;
+      totalDistance += bestDistance;
+      matchedField = bestField;
+    }
+    return {
+      score: 50 - totalDistance,
+      reason: `Liknande skrivemåte i ${matchedField.toLocaleLowerCase("nn")}`,
+    };
+  }
+
+  const modeSelect = document.getElementById("mode");
+  modeSelect.replaceChildren(
+    new Option("Søk med same skrivemåte", "exact"),
+    new Option("Finn liknande skrivemåtar", "similar"),
+  );
+  modeSelect.value = "exact";
+  const placeSelect = document.getElementById("place");
+  placeSelect.replaceChildren(new Option("Alle fylke", ""));
+  const countyNames = [...new Set(records.flatMap(recordCounties))].sort(
+    (left, right) => left.localeCompare(right, "nn-NO"),
+  );
+  for (const county of countyNames) {
+    placeSelect.add(new Option(county, county));
+  }
+  placeSelect.add(new Option("Utan kartkopling", "__NO_COUNTY__"));
+  document.querySelector('label[for="place"]').textContent =
+    "Fylke (automatisk stadkopling)";
+  const groupLabel = document.querySelector('label[for="group"]');
+  groupLabel.textContent = "Sjanger / TSB";
+  groupLabel.title =
+    "TSB er ei historisk balladeklassifisering. Koden viser type, ikkje ein unik oppskrift.";
+  groupLabel.setAttribute(
+    "aria-description",
+    "TSB er ei historisk balladeklassifisering og ikkje ein unik oppskrifts-ID.",
+  );
+  const groupHelp = document.createElement("span");
+  groupHelp.className = "help-tooltip";
+  groupHelp.textContent = "ⓘ";
+  groupHelp.title = groupLabel.title;
+  groupHelp.setAttribute("role", "img");
+  groupHelp.setAttribute("aria-label", groupLabel.title);
+  groupLabel.append(" ", groupHelp);
+
+  const filterFields = document.querySelector(".filters");
+  const resultCountFormatter = new Intl.NumberFormat(["nn-NO", "nb-NO"]);
+  const countWithNoun = (count, singular, plural) =>
+    `${resultCountFormatter.format(count)} ${count === 1 ? singular : plural}`;
+  const dateLabel = document.createElement("label");
+  dateLabel.htmlFor = "dateFilter";
+  dateLabel.textContent = "Hundreårsperiode";
+  const dateSelect = document.createElement("select");
+  dateSelect.id = "dateFilter";
+  dateSelect.setAttribute("aria-label", dateLabel.textContent);
+  dateSelect.add(new Option("Alle hundreårsperiodar", ""));
+  const dateRanges = dateCenturies.map((period) => ({
+    ...period,
+    label: `${period.start}–${period.end}`,
+  }));
+  dateRanges.forEach((period, index) =>
+    dateSelect.add(new Option(period.label, String(index))),
+  );
+  const uncertainDateRange = {
+    unknown: true,
+    records: new Set(records.filter((record) => !recordYears(record).length)),
+    label: "Uvisst eller ikkje søkbart",
+  };
+  dateRanges.push(uncertainDateRange);
+  dateSelect.add(
+    new Option(
+      `${uncertainDateRange.label} · ${resultCountFormatter.format(uncertainDateRange.records.size)}`,
+      String(dateRanges.length - 1),
+    ),
+  );
+  const modeHelp = document.createElement("p");
+  modeHelp.className = "muted search-mode-help";
+  modeHelp.textContent =
+    "Liknande skrivemåtar kan finne tittel-, person- og stadnamn som er stava litt annleis. Søket endrar aldri kjeldeteksten.";
+  filterFields.append(dateLabel, dateSelect, modeHelp);
+
+  const layout = home.querySelector(".layout");
+  const resultList = document.getElementById("results");
+  resultList.tabIndex = -1;
+  const count = document.getElementById("count");
+  const browseBackButton = document.createElement("button");
+  browseBackButton.className = "secondary browse-back";
+  browseBackButton.type = "button";
+  browseBackButton.textContent = "← Til utforskingsvala";
+  browseBackButton.hidden = true;
+  layout.before(browseBackButton);
+  browseBackButton.addEventListener("click", () => {
+    const previousView = browseReturnState;
+    browseReturnState = null;
+    restoreViewState(previousView);
+  });
+  // Refinement bar: narrows the current hit list by text, year and county.
+  const refineBar = document.createElement("div");
+  refineBar.className = "refine-bar";
+  refineBar.setAttribute("role", "search");
+  refineBar.setAttribute("aria-label", "Avgrens treffa");
+  const refineText = document.createElement("input");
+  refineText.type = "search";
+  refineText.autocomplete = "off";
+  refineText.placeholder = "Filtrer i treffa: tittel, stad, namn, BIN …";
+  refineText.setAttribute("aria-label", "Filtrer i treffa");
+  const refineYear = document.createElement("select");
+  refineYear.setAttribute("aria-label", "Avgrens etter år");
+  const refineCounty = document.createElement("select");
+  refineCounty.setAttribute("aria-label", "Avgrens etter fylke");
+  const refineClear = document.createElement("button");
+  refineClear.type = "button";
+  refineClear.className = "secondary refine-clear";
+  refineClear.textContent = "Fjern avgrensing";
+  refineBar.append(refineText, refineYear, refineCounty, refineClear);
+  resultList.before(refineBar);
+  let refineTimer = null;
+  refineText.addEventListener("input", () => {
+    clearTimeout(refineTimer);
+    refineTimer = setTimeout(() => window.render(), 120);
+  });
+  refineText.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && refineText.value) {
+      event.preventDefault();
+      refineText.value = "";
+      window.render();
+    }
+  });
+  refineYear.addEventListener("change", () => window.render());
+  refineCounty.addEventListener("change", () => {
+    placeSelect.value = refineCounty.value;
+    window.render();
+  });
+  refineClear.addEventListener("click", () => {
+    refineText.value = "";
+    refineYear.value = "";
+    placeSelect.value = "";
+    window.render();
+    refineText.focus();
+  });
+
+  function yearFacetMatches(years, value) {
+    if (!value) return true;
+    if (value === "u") return !years.length;
+    const [kind, startText] = value.split(":");
+    const start = Number(startText);
+    const end = kind === "c" ? start + 99 : start + 9;
+    return years.some((year) => year >= start && year <= end);
+  }
+
+  function refineTextMatches(record, text) {
+    if (!text) return true;
+    return [
+      ...recordTitleCandidates(record),
+      displayTitle(record),
+      record.bin,
+      record.id,
+      record.place,
+      record.person,
+      record.collector,
+      record.date,
+      recordArea(record)?.label,
+    ].some((value) => normalizeSearch(value).includes(text));
+  }
+
+  function renderRefineOptions(yearCounts, countyCounts, total) {
+    const selectedYear = refineYear.value;
+    refineYear.replaceChildren(new Option(`Alle år (${resultCountFormatter.format(total.year)})`, ""));
+    const centuries = new Map();
+    for (const [key, value] of yearCounts) {
+      if (!key.startsWith("d:")) continue;
+      const decade = Number(key.slice(2));
+      const century = Math.floor(decade / 100) * 100;
+      const list = centuries.get(century) ?? [];
+      list.push([decade, value]);
+      centuries.set(century, list);
+    }
+    for (const century of [...centuries.keys()].sort((a, b) => a - b)) {
+      const optionGroup = document.createElement("optgroup");
+      optionGroup.label = `${century}–${century + 99}`;
+      optionGroup.append(
+        new Option(
+          `Heile ${century}–${century + 99} (${resultCountFormatter.format(yearCounts.get(`c:${century}`) ?? 0)})`,
+          `c:${century}`,
+        ),
+      );
+      for (const [decade, value] of centuries.get(century).sort((a, b) => a[0] - b[0])) {
+        optionGroup.append(
+          new Option(`${decade}–${decade + 9} (${resultCountFormatter.format(value)})`, `d:${decade}`),
+        );
+      }
+      refineYear.append(optionGroup);
+    }
+    if (yearCounts.get("u")) {
+      refineYear.append(new Option(`Uvisst årstal (${resultCountFormatter.format(yearCounts.get("u"))})`, "u"));
+    }
+    if ([...refineYear.options].some((option) => option.value === selectedYear)) {
+      refineYear.value = selectedYear;
+    } else if (selectedYear) {
+      refineYear.add(new Option("Valt periode (0)", selectedYear));
+      refineYear.value = selectedYear;
+    }
+
+    const selectedCounty = placeSelect.value;
+    refineCounty.replaceChildren(new Option(`Alle fylke (${resultCountFormatter.format(total.county)})`, ""));
+    for (const [county, value] of [...countyCounts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "nn-NO"))) {
+      if (county === "__NO_COUNTY__") continue;
+      refineCounty.add(new Option(`${county} (${resultCountFormatter.format(value)})`, county));
+    }
+    if (countyCounts.get("__NO_COUNTY__")) {
+      refineCounty.add(
+        new Option(`Utan stad (${resultCountFormatter.format(countyCounts.get("__NO_COUNTY__"))})`, "__NO_COUNTY__"),
+      );
+    }
+    if (selectedCounty && ![...refineCounty.options].some((option) => option.value === selectedCounty)) {
+      refineCounty.add(new Option(`${selectedCounty} (0)`, selectedCounty));
+    }
+    refineCounty.value = selectedCounty;
+    const active = Boolean(refineText.value || refineYear.value || placeSelect.value);
+    refineClear.hidden = !active;
+    refineBar.classList.toggle("is-active", active);
+  }
+
+  window.render = () => {
+    const rawQuery = document.getElementById("query").value;
+    const query = normalizeSearch(rawQuery);
+    const group = document.getElementById("group").value;
+    const placeIndex = placeSelect.value;
+    const selectedDateIndex = dateSelect.value;
+    const selectedDateRange =
+      selectedDateIndex === ""
+        ? undefined
+        : dateRanges[Number(selectedDateIndex)];
+    const hasFilters = Boolean(
+      query ||
+      group ||
+      placeIndex ||
+      selectedDateIndex ||
+      browseLetter ||
+      browsePeriod ||
+      browseCentury ||
+      browseTitle ||
+      browseUncertainDates,
+    );
+    home.classList.toggle("search-active", hasFilters);
+    layout.hidden = !hasFilters;
+    if (browseBackButton) {
+      browseBackButton.hidden = !browseReturnState || !hasFilters;
+    }
+    resultList.replaceChildren();
+    refineBar.hidden = !hasFilters;
+    if (!hasFilters) {
+      count.textContent = `${resultCountFormatter.format(records.length)} oppskrifter i det bevarte kjeldearkivet`;
+      return;
+    }
+
+    const matches = [];
+    const candidates = [];
+    const refineTextQuery = normalizeSearch(refineText.value);
+    for (const entry of indexedRecords) {
+      const { record } = entry;
+      if (group && record.id.toLowerCase()[0] !== group) continue;
+      const counties = recordCounties(record);
+      const placeOk =
+        placeIndex === "" ||
+        (placeIndex === "__NO_COUNTY__"
+          ? !counties.length
+          : counties.includes(placeIndex));
+      const years = recordYears(record);
+      if (selectedDateRange?.unknown && years.length) continue;
+      if (
+        selectedDateRange &&
+        !selectedDateRange.unknown &&
+        !years.some(
+          (year) =>
+            year >= selectedDateRange.start && year <= selectedDateRange.end,
+        )
+      )
+        continue;
+      if (browseLetter && !recordTitleMatchesLetter(record, browseLetter))
+        continue;
+      if (browseTitle && !recordTitleCandidates(record).includes(browseTitle))
+        continue;
+      if (
+        browseCentury &&
+        !years.some(
+          (year) =>
+            year >= Number(browseCentury) && year < Number(browseCentury) + 100,
+        )
+      )
+        continue;
+      if (browsePeriod) {
+        const [periodStart, periodEnd] = browsePeriod.split("-").map(Number);
+        if (
+          !Number.isFinite(periodStart) ||
+          !Number.isFinite(periodEnd) ||
+          !years.some((year) => year >= periodStart && year <= periodEnd)
+        ) {
+          continue;
+        }
+      }
+      if (browseUncertainDates && years.length) continue;
+
+      const match = query
+        ? findSearchMatch(entry, query, modeSelect.value)
+        : { score: 0, reason: "" };
+      if (query && !match) continue;
+      candidates.push({
+        record,
+        match,
+        counties,
+        years,
+        placeOk,
+        yearOk: yearFacetMatches(years, refineYear.value),
+        textOk: refineTextMatches(record, refineTextQuery),
+      });
+    }
+
+    const yearCounts = new Map();
+    const countyCounts = new Map();
+    const bump = (map, key) => map.set(key, (map.get(key) ?? 0) + 1);
+    const total = { year: 0, county: 0 };
+    for (const candidate of candidates) {
+      if (candidate.placeOk && candidate.textOk) {
+        total.year += 1;
+        if (!candidate.years.length) bump(yearCounts, "u");
+        const decades = new Set(candidate.years.map((year) => Math.floor(year / 10) * 10));
+        const centuriesSeen = new Set(candidate.years.map((year) => Math.floor(year / 100) * 100));
+        for (const decade of decades) bump(yearCounts, `d:${decade}`);
+        for (const century of centuriesSeen) bump(yearCounts, `c:${century}`);
+      }
+      if (candidate.yearOk && candidate.textOk) {
+        total.county += 1;
+        if (!candidate.counties.length) bump(countyCounts, "__NO_COUNTY__");
+        for (const county of new Set(candidate.counties)) bump(countyCounts, county);
+      }
+      if (candidate.placeOk && candidate.yearOk && candidate.textOk) {
+        matches.push({ record: candidate.record, match: candidate.match });
+      }
+    }
+    renderRefineOptions(yearCounts, countyCounts, total);
+
+    matches.sort((left, right) => {
+      if (query && left.match.score !== right.match.score) {
+        return right.match.score - left.match.score;
+      }
+      return (
+        displayTitle(left.record).localeCompare(
+          displayTitle(right.record),
+          "nn",
+        ) || left.record.bin.localeCompare(right.record.bin)
+      );
+    });
+
+    const groups = new Map();
+    for (const match of matches) {
+      const group = groups.get(match.record.id) ?? [];
+      group.push(match);
+      groups.set(match.record.id, group);
+    }
+    count.textContent =
+      `${countWithNoun(groups.size, "TSB-gruppe", "TSB-grupper")} · ` +
+      countWithNoun(matches.length, "oppskrift", "oppskrifter");
+    if (!matches.length) {
+      const emptyState = document.createElement("p");
+      emptyState.textContent =
+        candidates.length
+          ? "Ingen treff med desse avgrensingane. Prøv eit anna år, fylke eller filterord."
+          : "Ingen oppskrifter passar til søket. Endre søket eller juster avgrensingane.";
+      resultList.append(emptyState);
+      return;
+    }
+
+    for (const [tsbCode, groupMatches] of groups) {
+      const group = document.createElement("details");
+      group.className = "result-group";
+      group.dataset.tsb = tsbCode;
+      group.open = true;
+      group.style.setProperty("--enter-index", String(Math.min(resultList.childElementCount, 14)));
+      const summary = document.createElement("summary");
+      const titles = [
+        ...new Set(groupMatches.map(({ record }) => displayTitle(record))),
+      ];
+      const groupTitle =
+        titles.length > 1
+          ? `${titles[0]} · ${titles.length} tittelpåstandar`
+          : titles[0];
+      summary.textContent =
+        `${groupTitle} (TSB ${tsbCode.toUpperCase()}) · ` +
+        countWithNoun(groupMatches.length, "oppskrift", "oppskrifter");
+      summary.title =
+        "TSB er arkivet si historiske klassifisering, ikkje ein unik identifikator for kvar oppskrift.";
+      group.append(summary);
+
+      const variants = document.createElement("div");
+      variants.className = "result-group-variants";
+      for (const { record, match } of groupMatches) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "result";
+        const top = document.createElement("div");
+        top.className = "top";
+        const title = document.createElement("h3");
+        title.textContent = displayTitle(record);
+        const type = document.createElement("span");
+        type.className = "chip";
+        type.textContent = `TSB ${record.id.toUpperCase()}`;
+        top.append(title, type);
+        const identifier = document.createElement("div");
+        identifier.className = "muted";
+        identifier.textContent = `BIN ${record.bin} · ${groupNames[record.id[0]] ?? record.id.toUpperCase()}`;
+        const metadata = document.createElement("p");
+        metadata.className = "muted";
+        metadata.textContent = [
+          record.date !== null ? `Datering: ${record.date}` : null,
+          record.collector !== null ? `Samlar: ${record.collector}` : null,
+          record.person !== null ? `Kjeldeperson: ${record.person}` : null,
+          record.place !== null ? `Stad: ${record.place}` : null,
+        ]
+          .filter((value) => value !== null)
+          .join(" · ");
+        button.append(top, identifier, metadata);
+        const sourceListTitle = listedTitle(record);
+        if (sourceListTitle && sourceListTitle !== record.title) {
+          const titleAssertion = document.createElement("p");
+          titleAssertion.className = "muted";
+          titleAssertion.textContent =
+            `Tittel frå kjelderegister: ${sourceListTitle}` +
+            (record.title
+              ? ""
+              : " · oppskriftstittelen er ikkje fylt ut i H2-feltet");
+          button.append(titleAssertion);
+        }
+        if (match.reason) {
+          const reason = document.createElement("p");
+          reason.className = "muted";
+          reason.textContent = match.reason;
+          button.append(reason);
+        }
+        button.addEventListener("click", () => window.openRecord(record));
+        variants.append(button);
+      }
+      group.append(variants);
+      resultList.append(group);
+    }
+  };
+  document.getElementById("searchForm").onsubmit = (event) => {
+    event.preventDefault();
+    window.render();
+  };
+  document.getElementById("query").oninput = () => window.render();
+  for (const id of ["mode", "group", "place"]) {
+    document.getElementById(id).onchange = () => window.render();
+  }
+  dateSelect.addEventListener("change", () => window.render());
+  window.addEventListener("archive:home", () => resetArchiveSearch());
+  window.addEventListener("archive:reset", () => resetArchiveSearch());
+  document.getElementById("homeBtn").onclick = () => {
+    window.show("home");
+    window.dispatchEvent(new Event("archive:home"));
+  };
+
+  function groupReset() {
+    document.getElementById("group").value = "";
+    placeSelect.value = "";
+    dateSelect.value = "";
+    modeSelect.value = "exact";
+    browseLetter = "";
+    browsePeriod = "";
+    browseCentury = "";
+    browseTitle = "";
+    browseUncertainDates = false;
+    refineText.value = "";
+    refineYear.value = "";
+  }
+
+  function captureViewState() {
+    return {
+      pane: currentPane,
+      query: document.getElementById("query").value,
+      group: document.getElementById("group").value,
+      place: placeSelect.value,
+      date: dateSelect.value,
+      mode: modeSelect.value,
+      browseLetter,
+      browsePeriod,
+      browseCentury,
+      browseTitle,
+      browseUncertainDates,
+      homeScrollTop: home.scrollTop,
+      resultsScrollTop: resultList.scrollTop,
+      closedResultGroups: [
+        ...resultList.querySelectorAll(".result-group:not([open])"),
+      ].map((group) => group.dataset.tsb),
+      refineText: refineText.value,
+      refineYear: refineYear.value,
+      detailScrollTop: document.getElementById("detail").scrollTop,
+      readingScrollTop:
+        document.querySelector("#detail .reading")?.scrollTop ?? 0,
+      geographyScrollTop: geography?.scrollTop ?? 0,
+      placeListScrollTop: recordList?.scrollTop ?? 0,
+      placeSearch: placeSearchInput?.value ?? "",
+      selectedPlaceBin: selectedPlaceRecord?.bin ?? null,
+      selectedMapBin: selectedMapRecord?.bin ?? null,
+      placeHeading: geographyHeading?.textContent ?? "",
+      selectedPlaceContext,
+      browseDialog: reopenDialogSpec,
+    };
+  }
+
+  function restoreViewState(state) {
+    if (!state) {
+      resetArchiveSearch();
+      return;
+    }
+    document.getElementById("query").value = state.query;
+    document.getElementById("group").value = state.group;
+    placeSelect.value = state.place;
+    dateSelect.value = state.date;
+    modeSelect.value = state.mode;
+    browseLetter = state.browseLetter;
+    browsePeriod = state.browsePeriod;
+    browseCentury = state.browseCentury;
+    browseTitle = state.browseTitle;
+    browseUncertainDates = state.browseUncertainDates;
+    refineText.value = state.refineText ?? "";
+    if (state.refineYear) refineYear.add(new Option("", state.refineYear));
+    refineYear.value = state.refineYear ?? "";
+    window.render();
+    resultList.classList.add("no-enter-animation");
+    const closedResultGroups = new Set(state.closedResultGroups ?? []);
+    for (const group of resultList.querySelectorAll(".result-group")) {
+      group.open = !closedResultGroups.has(group.dataset.tsb);
+    }
+    requestAnimationFrame(() => resultList.classList.remove("no-enter-animation"));
+    window.show(state.pane);
+
+    if (state.pane === "geography") {
+      placeSearchInput.value = state.placeSearch;
+      renderMapPlaceList();
+      const selectedRecord = records.find(
+        (record) => record.bin === state.selectedPlaceBin,
+      );
+      if (selectedRecord) selectRecord(selectedRecord, { focusMap: false });
+      selectedMapRecord =
+        records.find((record) => record.bin === state.selectedMapBin) ?? null;
+      updateMapStatus(selectedMapRecord);
+      selectedPlaceContext = state.selectedPlaceContext;
+      if (selectedPlaceContext) {
+        showPlaceSelection(
+          selectedPlaceContext.place,
+          selectedPlaceContext.records,
+          selectedPlaceContext.label,
+          false,
+        );
+      } else {
+        clearPlaceSelection();
+        geographyHeading.textContent =
+          state.placeHeading || defaultGeographyHeading;
+      }
+      const selectedMapRecord = records.find(
+        (record) => record.bin === state.selectedMapBin,
+      );
+      window.requestAnimationFrame(() => {
+        geography.scrollTop = state.geographyScrollTop;
+        recordList.scrollTop = state.placeListScrollTop;
+        if (selectedMapRecord && map) focusMapPlace(selectedMapRecord);
+      });
+    } else if (state.pane === "detail") {
+      window.requestAnimationFrame(() => {
+        const detail = document.getElementById("detail");
+        detail.scrollTop = state.detailScrollTop;
+        const reading = detail.querySelector(".reading");
+        if (reading) reading.scrollTop = state.readingScrollTop;
+      });
+    } else {
+      window.requestAnimationFrame(() => {
+        home.scrollTop = state.homeScrollTop;
+        resultList.scrollTop = state.resultsScrollTop;
+      });
+    }
+    if (state.browseDialog) {
+      const spec = dialogSpecFromKey(
+        state.browseDialog.kind,
+        state.browseDialog.key,
+      );
+      if (spec) openBrowseDialog(spec);
+    }
+  }
+
+  function resetArchiveSearch() {
+    document.getElementById("query").value = "";
+    groupReset();
+    browseReturnState = null;
+    geographyReturnState = null;
+    classicReturnState = null;
+    detailReturnState = null;
+    selectedPlaceContext = null;
+    selectedMapRecord = null;
+    placeSearchInput.value = "";
+    updateMapStatus(null);
+    renderMapPlaceList();
+    window.show("home");
+    clearPlaceSelection();
+    window.render();
+    document.querySelector(".advanced-search")?.removeAttribute("open");
+    home.scrollTop = 0;
+    map?.easeTo({ center: [10.7, 61], zoom: 4.7, duration: 300 });
+  }
+
+  function firstTitleLetter(title) {
+    const firstLetter = Array.from(title || "").find((character) =>
+      /\p{L}/u.test(character),
+    );
+    return firstLetter ? firstLetter.toLocaleUpperCase("nn") : "#";
+  }
+
+  function recordTitleMatchesLetter(record, letter) {
+    return recordTitleCandidates(record).some(
+      (candidate) => firstTitleLetter(candidate) === letter,
+    );
+  }
+
+  // Multi-line titles ("Horpa.\nDei to søstre") list alternative titles;
+  // each line is indexed on its own so the register has no near-duplicates.
+  function recordTitleCandidates(record) {
+    const titles = [
+      record.title,
+      ...(record.listAssertions ?? []).map((assertion) => assertion.page_title),
+    ].filter(hasText);
+    if (!titles.length && hasText(record.originalTitle)) {
+      titles.push(record.originalTitle);
+    }
+    return [
+      ...new Set(
+        titles
+          .flatMap((title) => title.split(/\n+/))
+          .map((line) => indexTitle(line).replace(/[\s.,;:]+$/, ""))
+          .filter((line) => /\p{L}/u.test(line)),
+      ),
+    ];
+  }
+
+  function startBrowse(criteria = {}) {
+    browseReturnState = captureViewState();
+    groupReset();
+    document.getElementById("group").value = criteria.group || "";
+    browseLetter = criteria.letter || "";
+    browsePeriod = criteria.period || "";
+    browseCentury = criteria.century || "";
+    browseTitle = criteria.title || "";
+    browseUncertainDates = Boolean(criteria.uncertainDates);
+    document.getElementById("query").value = "";
+    window.show("home");
+    window.render();
+    resultList.focus({ preventScroll: true });
+  }
+
+  let selectedMapRecord = null;
+
+  window.show = (name) => {
+    if (
+      name === "geography" &&
+      currentPane !== "geography" &&
+      !geographyReturnState
+    ) {
+      geographyReturnState = captureViewState();
+    }
+    if (
+      name === "classicArchive" &&
+      currentPane !== "classicArchive" &&
+      !classicReturnState
+    ) {
+      classicReturnState = captureViewState();
+    }
+    for (const id of panes) {
+      const pane = document.getElementById(id);
+      if (pane) pane.hidden = id !== name;
+    }
+    if (name === "geography") geographyMapSlot?.append(mapCanvas);
+    if (name === "home") homeMapSlot?.append(mapCanvas);
+    currentPane = name;
+    if (name === "home") home.scrollTop = 0;
+    if (name === "geography") geography.scrollTop = 0;
+    document.body.classList.toggle("content-focus", name !== "home");
+    if (typeof oldShow === "function") oldShow(name);
+    if (name === "geography") ensureMap();
+    requestAnimationFrame(() => map?.resize());
+  };
+  const footer = document.querySelector(".foot");
+  if (footer) {
+    const element = (tag, className, text) => {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text) node.textContent = text;
+      return node;
+    };
+    const reconstruction = element("details", "reconstruction-details");
+    const summary = element("summary");
+    summary.append(
+      element("span", "footer-wordmark", "Balladearkivet"),
+      element("span", "footer-tagline", "Digital rekonstruksjon · under utvikling"),
+      element("span", "footer-toggle", "Om rekonstruksjonen"),
+    );
+    summary.lastChild.setAttribute("aria-hidden", "true");
+
+    const body = element("div", "footer-body");
+    const column = (heading, ...paragraphs) => {
+      const section = element("section", "footer-column");
+      section.append(element("h2", "footer-heading", heading), ...paragraphs);
+      return section;
+    };
+    const about = column(
+      "Arkivet",
+      element(
+        "p",
+        "",
+        "Balladearkivet er modernisert for å halde tilfanget tilgjengeleg og leggje til rette for vidare arbeid. Kjeldetekstane står urørte; indeksering og geografisk kartlegging er under utvikling.",
+      ),
+      element(
+        "p",
+        "",
+        "På sikt kan arkivet knytast til lydopptak, forteljingar, melodinotasjonar og anna relevant kjeldemateriale.",
+      ),
+    );
+    const statusFigure = element("p", "footer-figure");
+    statusFigure.append(
+      element("strong", "", resultCountFormatter.format(records.length)),
+      element("span", "", "oppskrifter indekserte"),
+    );
+    const status = column(
+      "Status",
+      statusFigure,
+      element(
+        "p",
+        "",
+        "Dei geografiske koplingane er automatiske og førebels ikkje kvalitetssikra.",
+      ),
+    );
+    const contactLink = element("a", "", "post@lurenstudio.no");
+    contactLink.href = "mailto:post@lurenstudio.no";
+    const contact = element("p", "footer-contact");
+    contact.append("Kontakt: ", contactLink);
+    const credit = column(
+      "Rekonstruksjon",
+      element(
+        "p",
+        "",
+        "Digitalt rekonstruert av Hans Martin Sognefest Austestad – med respekt for det opphavlege arkivarbeidet frå 1997, og etter oppmoding frå Norsk Kvedarforum.",
+      ),
+      contact,
+    );
+    const motto = element("p", "footer-motto", "Attgjeve · tradert · bygd ut");
+    body.append(about, status, credit, motto);
+    reconstruction.append(summary, body);
+    footer.replaceChildren(reconstruction);
+  }
+
+  const entrySection = document.createElement("section");
+  entrySection.className = "entry-points";
+  entrySection.setAttribute("aria-labelledby", "entryPointsTitle");
+  const entryTitle = document.createElement("h2");
+  entryTitle.id = "entryPointsTitle";
+  entryTitle.textContent = "Finn vegen inn i balladane";
+  const entryIntro = document.createElement("p");
+  entryIntro.textContent =
+    `${resultCountFormatter.format(records.length)} balladeoppskrifter, skrivne ned frå 1500-talet og langt inn i 1900-talet. Start med ein sjanger, ein stad, ein tittel eller ei tid.`;
+  const entryGrid = document.createElement("div");
+  entryGrid.className = "entry-grid";
+
+  function makeCard(title, description) {
+    const card = document.createElement("article");
+    card.className = "entry-card";
+    const heading = document.createElement("h3");
+    heading.textContent = title;
+    const text = document.createElement("p");
+    text.className = "muted";
+    text.textContent = description;
+    const links = document.createElement("div");
+    links.className = "entry-links";
+    card.append(heading, text, links);
+    entryGrid.append(card);
+    return links;
+  }
+
+  function makeEntryButton(label, action) {
+    const button = document.createElement("button");
+    button.className = "entry-link";
+    button.type = "button";
+    button.textContent = label;
+    button.addEventListener("click", action);
+    return button;
+  }
+
+  const typeLinks = makeCard("Sjanger", "Frå naturmytiske balladar til skjemteviser.");
+  const groups = [
+    ["a", "Naturmytiske balladar"],
+    ["b", "Legendeviser"],
+    ["c", "Historiske balladar"],
+    ["d", "Riddarballadar"],
+    ["e", "Kjempe- og trollballadar"],
+    ["f", "Skjemteballadar"],
+  ];
+  for (const [group, label] of groups) {
+    const groupCount = records.filter(
+      (record) => record.id.toLowerCase()[0] === group,
+    ).length;
+    const genreButton = makeEntryButton(
+      `${label} (${countWithNoun(groupCount, "oppskrift", "oppskrifter")})`,
+      () => openBrowseDialog(genreDialogSpec(group)),
+    );
+    genreButton.setAttribute("aria-haspopup", "dialog");
+    typeLinks.append(genreButton);
+  }
+
+  const placeLinks = makeCard(
+    "Geografi",
+    "Klikk på eit fylke, ein region eller ein kommune for å sjå kva som er skrive ned der.",
+  );
+  const placeCard = placeLinks.parentElement;
+  placeCard.classList.add("entry-card-geography");
+  const homeMapSlot = document.createElement("div");
+  homeMapSlot.className = "home-map-slot";
+  placeCard.insertBefore(homeMapSlot, placeLinks);
+  const homeGeographyCoverage = document.createElement("p");
+  homeGeographyCoverage.className =
+    "geography-coverage home-geography-coverage";
+  homeGeographyCoverage.setAttribute("role", "status");
+  placeCard.insertBefore(homeGeographyCoverage, placeLinks);
+  const homeMapStatus = document.createElement("p");
+  homeMapStatus.className = "map-status home-map-status";
+  homeMapStatus.setAttribute("role", "status");
+  placeCard.insertBefore(homeMapStatus, placeLinks);
+  placeLinks.append(
+    makeEntryButton("Opne kart og stadliste", () => openGeography()),
+  );
+
+  const alphabetLinks = makeCard(
+    "Alfabetisk",
+    "Alle titlane, frå A til Å.",
+  );
+  const letterGroups = document.createElement("div");
+  letterGroups.className = "browse-letter-groups";
+  const titlesByLetter = new Map();
+  for (const record of records) {
+    for (const title of recordTitleCandidates(record)) {
+      const letter = firstTitleLetter(title);
+      const letterTitles = titlesByLetter.get(letter) ?? new Map();
+      const titleGroup = letterTitles.get(title) ?? {
+        title,
+        records: new Set(),
+      };
+      titleGroup.records.add(record);
+      letterTitles.set(title, titleGroup);
+      titlesByLetter.set(letter, letterTitles);
+    }
+  }
+  function titleItems(recordsToList, baseCriteria = {}) {
+    const titleGroups = new Map();
+    for (const record of recordsToList) {
+      for (const title of recordTitleCandidates(record)) {
+        const titleGroup = titleGroups.get(title) ?? {
+          title,
+          records: new Set(),
+        };
+        titleGroup.records.add(record);
+        titleGroups.set(title, titleGroup);
+      }
+    }
+    return [...titleGroups.values()]
+      .sort((left, right) => left.title.localeCompare(right.title, "nn-NO"))
+      .map((titleGroup) => {
+        const types = [
+          ...new Set(
+            [...titleGroup.records].map((record) => record.id.toUpperCase()),
+          ),
+        ].sort();
+        return {
+          label: titleGroup.title,
+          heading: firstTitleLetter(titleGroup.title),
+          tsb:
+            types.length > 1 ? `${types.length} TSB-typar` : `TSB ${types[0]}`,
+          count: titleGroup.records.size,
+          criteria: { ...baseCriteria, title: titleGroup.title },
+        };
+      });
+  }
+
+  function titleListSpec({
+    kind,
+    key,
+    title,
+    recordsToList,
+    baseCriteria,
+    scopeLabel,
+  }) {
+    const items = titleItems(recordsToList, baseCriteria);
+    const count = recordsToList.length;
+    return {
+      kind,
+      key,
+      title,
+      description:
+        `${countWithNoun(items.length, "tittel", "titlar")} · ` +
+        `${countWithNoun(count, "oppskrift", "oppskrifter")}.`,
+      allLabel: `Vis alle ${countWithNoun(count, "oppskrift", "oppskrifter")} ${scopeLabel}`,
+      allCriteria: baseCriteria,
+      items,
+      filterLabel: "Filtrer titlar",
+      layout: "titles",
+    };
+  }
+
+  function letterDialogSpec(letter) {
+    const letterRecords = records.filter((record) =>
+      recordTitleMatchesLetter(record, letter),
+    );
+    const spec = titleListSpec({
+      kind: "letter",
+      key: letter,
+      title: `Titlar på ${letter}`,
+      recordsToList: letterRecords,
+      baseCriteria: { letter },
+      scopeLabel: `på ${letter}`,
+    });
+    spec.items = spec.items.filter(
+      (item) => firstTitleLetter(item.label) === letter,
+    );
+    spec.description =
+      `${countWithNoun(spec.items.length, "tittel", "titlar")} · ` +
+      `${countWithNoun(letterRecords.length, "oppskrift", "oppskrifter")}.`;
+    // Long letters get two-letter guide headings; short lists read better without.
+    for (const item of spec.items) {
+      const prefix = Array.from(item.label).slice(0, 2).join("");
+      item.heading =
+        spec.items.length > 40
+          ? prefix[0].toLocaleUpperCase("nn") +
+            prefix.slice(1).toLocaleLowerCase("nn")
+          : null;
+    }
+    return spec;
+  }
+
+  function genreDialogSpec(group) {
+    const label = groups.find(([key]) => key === group)?.[1] ?? group;
+    return titleListSpec({
+      kind: "group",
+      key: group,
+      title: label,
+      recordsToList: records.filter(
+        (record) => record.id.toLowerCase()[0] === group,
+      ),
+      baseCriteria: { group },
+      scopeLabel: "i sjangeren",
+    });
+  }
+
+  function periodDialogSpec(periodKey) {
+    const [start, end] = periodKey.split("-").map(Number);
+    return titleListSpec({
+      kind: "period",
+      key: periodKey,
+      title: `${start}–${end}`,
+      recordsToList: records.filter((record) =>
+        recordYears(record).some((year) => year >= start && year <= end),
+      ),
+      baseCriteria: { period: periodKey },
+      scopeLabel: `frå ${start}–${end}`,
+    });
+  }
+
+  function uncertainDateDialogSpec() {
+    return titleListSpec({
+      kind: "uncertain",
+      key: "uncertain",
+      title: "Uvisst årstal",
+      recordsToList: records.filter((record) => !recordYears(record).length),
+      baseCriteria: { uncertainDates: true },
+      scopeLabel: "utan søkbart årstal",
+    });
+  }
+
+  for (const letter of [..."ABCDEFGHIJKLMNOPQRSTUVWXYZÆØÅ", "#"]) {
+    const letterTitles = titlesByLetter.get(letter);
+    if (!letterTitles) continue;
+    const resultCount = new Set(
+      [...letterTitles.values()].flatMap((titleGroup) => [
+        ...titleGroup.records,
+      ]),
+    ).size;
+    const button = makeEntryButton("", () =>
+      openBrowseDialog(letterDialogSpec(letter)),
+    );
+    button.classList.add("browse-tile");
+    button.setAttribute("aria-haspopup", "dialog");
+    button.setAttribute(
+      "aria-label",
+      `${letter}: ${countWithNoun(resultCount, "oppskrift", "oppskrifter")}`,
+    );
+    const letterText = document.createElement("strong");
+    letterText.textContent = letter;
+    const countText = document.createElement("small");
+    countText.textContent = resultCountFormatter.format(resultCount);
+    button.append(letterText, countText);
+    letterGroups.append(button);
+  }
+  alphabetLinks.append(letterGroups);
+
+  const yearLinks = makeCard(
+    "Årstal",
+    "Når vart visa skriven ned? Bla hundreår for hundreår.",
+  );
+  const yearGroups = document.createElement("div");
+  yearGroups.className = "browse-period-groups";
+  function centuryDialogSpec(centuryStart) {
+    const century = dateCenturies.find((item) => item.start === centuryStart);
+    const decadeBuckets = datePeriods.filter(
+      (period) => Math.floor(period.start / 100) * 100 === century.start,
+    );
+    const items = [];
+    let sparseRun = [];
+    const flushSparseRun = () => {
+      if (!sparseRun.length) return;
+      const start = sparseRun[0].start;
+      const end = sparseRun.at(-1).end;
+      const sparseRecords = new Set(
+        sparseRun.flatMap((period) => [...period.records]),
+      );
+      items.push({
+        label: `${start}–${end}`,
+        meta: `${countWithNoun(sparseRecords.size, "oppskrift", "oppskrifter")} · spreidde tiår slått saman`,
+        dialog: `${start}-${end}`,
+        start,
+      });
+      sparseRun = [];
+    };
+    for (const period of decadeBuckets) {
+      if (period.records.size >= 25) {
+        flushSparseRun();
+        items.push({
+          label: `${period.start}–${period.end}`,
+          meta: countWithNoun(period.records.size, "oppskrift", "oppskrifter"),
+          dialog: `${period.start}-${period.end}`,
+          start: period.start,
+        });
+        continue;
+      }
+      const previous = sparseRun.at(-1);
+      if (previous && period.start > previous.start + 10) flushSparseRun();
+      sparseRun.push(period);
+    }
+    flushSparseRun();
+    items.sort((left, right) => left.start - right.start);
+    return {
+      kind: "century",
+      key: century.start,
+      title: `${century.start}–${century.end}`,
+      description: `${countWithNoun(century.records.size, "oppskrift", "oppskrifter")} med eitt eller fleire søkbare årstal i perioden. Tiår med få oppskrifter er slått saman.`,
+      allLabel: `Vis alle ${countWithNoun(century.records.size, "oppskrift", "oppskrifter")} i perioden`,
+      allCriteria: { century: String(century.start) },
+      items,
+      filterLabel: "Filtrer tiår",
+    };
+  }
+  for (const century of dateCenturies) {
+    const button = makeEntryButton("", () =>
+      century.records.size < 25
+        ? openBrowseDialog(
+            titleListSpec({
+              kind: "centuryTitles",
+              key: century.start,
+              title: `${century.start}–${century.end}`,
+              recordsToList: [...century.records],
+              baseCriteria: { century: String(century.start) },
+              scopeLabel: "i perioden",
+            }),
+          )
+        : openBrowseDialog(centuryDialogSpec(century.start)),
+    );
+    button.classList.add("browse-tile", "browse-period-tile");
+    const label = document.createElement("strong");
+    label.textContent = `${century.start}–${century.end}`;
+    const countText = document.createElement("small");
+    countText.textContent = countWithNoun(
+      century.records.size,
+      "oppskrift",
+      "oppskrifter",
+    );
+    button.append(label, countText);
+    yearGroups.append(button);
+  }
+  const uncertainDateCount = records.filter(
+    (record) => !recordYears(record).length,
+  ).length;
+  const uncertainButton = makeEntryButton("", () =>
+    openBrowseDialog(uncertainDateDialogSpec()),
+  );
+  uncertainButton.classList.add("browse-tile", "browse-period-tile");
+  const uncertainLabel = document.createElement("strong");
+  uncertainLabel.textContent = "Uvisst årstal";
+  const uncertainCount = document.createElement("small");
+  uncertainCount.textContent = countWithNoun(
+    uncertainDateCount,
+    "oppskrift",
+    "oppskrifter",
+  );
+  uncertainButton.append(uncertainLabel, uncertainCount);
+  yearGroups.append(uncertainButton);
+  yearLinks.append(yearGroups);
+
+  const browseDialog = document.createElement("dialog");
+  browseDialog.className = "browse-dialog";
+  document.body.append(browseDialog);
+  let reopenDialogSpec = null;
+
+  function dialogSpecFromKey(kind, key) {
+    if (kind === "letter") return letterDialogSpec(key);
+    if (kind === "century") return centuryDialogSpec(key);
+    if (kind === "group") return genreDialogSpec(key);
+    if (kind === "period") return periodDialogSpec(key);
+    if (kind === "uncertain") return uncertainDateDialogSpec();
+    if (kind === "centuryTitles") {
+      const century = dateCenturies.find((item) => item.start === key);
+      return century
+        ? titleListSpec({
+            kind,
+            key,
+            title: `${century.start}–${century.end}`,
+            recordsToList: [...century.records],
+            baseCriteria: { century: String(century.start) },
+            scopeLabel: "i perioden",
+          })
+        : null;
+    }
+    return null;
+  }
+
+  function openBrowseDialog(spec) {
+    browseDialog.replaceChildren();
+    const header = document.createElement("div");
+    header.className = "browse-dialog-header";
+    const heading = document.createElement("h2");
+    heading.id = "browseDialogTitle";
+    heading.textContent = spec.title;
+    browseDialog.setAttribute("aria-labelledby", heading.id);
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "secondary comparison-icon-close";
+    close.setAttribute("aria-label", "Lukk lista");
+    close.textContent = "×";
+    close.addEventListener("click", () => browseDialog.close());
+    header.append(heading, close);
+    const description = document.createElement("p");
+    description.className = "muted";
+    description.textContent = spec.description;
+
+    const tools = document.createElement("div");
+    tools.className = "browse-dialog-tools";
+    const filter = document.createElement("input");
+    filter.type = "search";
+    filter.autocomplete = "off";
+    filter.placeholder = spec.filterLabel;
+    filter.setAttribute("aria-label", spec.filterLabel);
+    const all = document.createElement("button");
+    all.type = "button";
+    all.className = "primary";
+    all.textContent = spec.allLabel;
+    tools.append(filter, all);
+    const status = document.createElement("p");
+    status.className = "browse-dialog-status muted";
+    status.setAttribute("aria-live", "polite");
+    const list = document.createElement("ul");
+    list.className = "browse-dialog-list";
+
+    const choose = (criteria) => {
+      reopenDialogSpec = { kind: spec.kind, key: spec.key };
+      browseDialog.close();
+      startBrowse(criteria);
+      reopenDialogSpec = null;
+    };
+    all.addEventListener("click", () => choose(spec.allCriteria));
+    list.classList.toggle("browse-dialog-rows", spec.layout === "titles");
+    const renderItems = () => {
+      const query = normalizeSearch(filter.value);
+      const visible = spec.items.filter(
+        (item) =>
+          !query ||
+          normalizeSearch(
+            `${item.label} ${item.meta ?? ""} ${item.tsb ?? ""}`,
+          ).includes(query),
+      );
+      const rows = [];
+      let currentHeading = null;
+      for (const item of visible) {
+        if (item.heading && item.heading !== currentHeading) {
+          currentHeading = item.heading;
+          const heading = document.createElement("li");
+          heading.className = "browse-dialog-heading";
+          heading.setAttribute("role", "presentation");
+          heading.textContent = item.heading;
+          rows.push(heading);
+        }
+        const listItem = document.createElement("li");
+        const button = document.createElement("button");
+        button.type = "button";
+        const label = document.createElement("span");
+        label.className = "browse-dialog-label";
+        label.textContent = item.label;
+        button.append(label);
+        if (spec.layout === "titles") {
+          const tsb = document.createElement("span");
+          tsb.className = "browse-dialog-tsb";
+          tsb.textContent = item.tsb;
+          const countText = document.createElement("span");
+          countText.className = "browse-dialog-count";
+          countText.textContent = resultCountFormatter.format(item.count);
+          countText.setAttribute(
+            "aria-label",
+            countWithNoun(item.count, "oppskrift", "oppskrifter"),
+          );
+          button.append(tsb, countText);
+        } else {
+          const meta = document.createElement("small");
+          meta.textContent = item.meta;
+          button.append(meta);
+        }
+        button.addEventListener("click", () =>
+          item.dialog
+            ? openBrowseDialog(periodDialogSpec(item.dialog))
+            : choose(item.criteria),
+        );
+        listItem.append(button);
+        rows.push(listItem);
+      }
+      list.replaceChildren(...rows);
+      status.textContent = query
+        ? `${resultCountFormatter.format(visible.length)} av ${resultCountFormatter.format(spec.items.length)} viste`
+        : `${resultCountFormatter.format(spec.items.length)} val`;
+    };
+    filter.addEventListener("input", renderItems);
+    filter.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      if (filter.value) {
+        filter.value = "";
+        renderItems();
+      } else {
+        browseDialog.close();
+      }
+    });
+    renderItems();
+    const columns = document.createElement("div");
+    columns.className = "browse-dialog-columns";
+    columns.setAttribute("aria-hidden", "true");
+    columns.hidden = spec.layout !== "titles";
+    for (const text of ["Tittel", "TSB", "Oppskrifter"]) {
+      const column = document.createElement("span");
+      column.textContent = text;
+      columns.append(column);
+    }
+    browseDialog.append(header, description, tools, status, columns, list);
+    browseDialog.showModal();
+    list.scrollTop = 0;
+    filter.focus();
+  }
+
+  entrySection.append(entryTitle, entryIntro, entryGrid);
+  hero.after(entrySection);
+
+  function searchFor(query) {
+    groupReset();
+    browseReturnState = null;
+    document.getElementById("query").value = query;
+    window.show("home");
+    window.render();
+    resultList.focus({ preventScroll: true });
+  }
+
+  const geography = document.createElement("section");
+  geography.id = "geography";
+  geography.className = "geography";
+  geography.hidden = true;
+  geography.setAttribute("aria-labelledby", "geographyTitle");
+  geography.innerHTML = `
+    <div class="geography-head">
+      <button class="secondary back" id="geographyBack" type="button">← Tilbake</button>
+      <div>
+        <h1 id="geographyTitle">Stader i balladearkivet</h1>
+        <p class="geography-coverage" id="geographyCoverage" role="status"></p>
+      </div>
+    </div>
+    <div class="geography-grid">
+      <section class="map-panel" aria-label="Kart">
+        <div id="geographyMapSlot" class="geography-map-slot"></div>
+        <p id="mapStatus" class="map-status" role="status" aria-live="polite"></p>
+        <p class="map-attribution">Kartgrunnlag: OpenFreeMap · © OpenStreetMap-bidragsytarar. Område: Kartverket kommuneinfo. Punkt: Kartverket SSR.</p>
+      </section>
+      <aside class="place-panel" aria-label="Stadregister">
+        <div class="place-browser" id="placeBrowser">
+          <div class="place-panel-head">
+            <h2>Fylke og område</h2>
+            <label class="visually-hidden" for="placeSearch">Søk etter stad, fylke, BIN eller tittel</label>
+            <input id="placeSearch" type="search" placeholder="Søk etter stad, fylke eller tittel">
+            <p id="placeListSummary" class="muted" aria-live="polite"></p>
+          </div>
+          <ul class="place-records" id="placeRecords"></ul>
+        </div>
+        <section class="place-selection" id="placeSelection" aria-live="polite" hidden>
+          <div class="place-panel-head">
+            <button class="secondary" id="placeSelectionBack" type="button">← Alle fylke</button>
+            <h2 id="placeVariantsTitle">Oppskrifter ved vald stad</h2>
+          </div>
+          <ul class="place-variants" id="placeVariants"></ul>
+        </section>
+        <details class="place-proposal-details">
+          <summary>Føreslå ei stadkopling</summary>
+          <p class="privacy-note">Forslaga vert berre viste mellombels i denne nettlesaren. Dei vert ikkje sende eller lagra, og er ikkje godkjende stadpåstandar.</p>
+          <form class="place-form" id="placeForm">
+          <label for="placeRecord">Oppskrift</label>
+          <select id="placeRecord" required></select>
+          <label for="rawPlace">Stad slik ho står i oppskrifta</label>
+          <textarea id="rawPlace" rows="2" readonly></textarea>
+          <label for="interpretedPlace">Føreslått stadnamn eller område</label>
+          <input id="interpretedPlace" autocomplete="off" required>
+          <label for="placePrecision">Presisjon</label>
+          <select id="placePrecision" required>
+            <option value="point">Punkt (dokumentert)</option>
+            <option value="village">Bygd eller stad</option>
+            <option value="municipality">Kommune</option>
+            <option value="historical-region">Historisk region eller fylke</option>
+            <option value="country">Land</option>
+            <option value="unknown">Ukjend</option>
+          </select>
+          <label for="placeEvidence">Kjelde eller referanse for koplinga</label>
+          <input id="placeEvidence" autocomplete="off" required>
+          <p id="pointHelp" class="muted">For punkt: klikk på kartet for å leggje til ei føreslått nål. Punktet er ikkje stadfesta.</p>
+          <button class="primary" type="submit">Legg til mellombels forslag</button>
+          </form>
+          <p id="proposalStatus" class="map-status" role="status" aria-live="polite"></p>
+          <ul id="proposalList" class="proposal-list"></ul>
+        </details>
+      </aside>
+    </div>`;
+  document
+    .querySelector("main.wrap")
+    .insertBefore(geography, document.getElementById("detail"));
+
+  const classicArchive = document.createElement("section");
+  classicArchive.id = "classicArchive";
+  classicArchive.className = "classic-archive";
+  classicArchive.hidden = true;
+  classicArchive.setAttribute("aria-labelledby", "classicArchiveTitle");
+  classicArchive.innerHTML = `
+    <button class="secondary back" id="classicArchiveBack" type="button">← Til utforsking</button>
+    <div class="eyebrow">Bevaring · original utforming</div>
+    <h1 id="classicArchiveTitle">Det historiske Balladearkivet 1997</h1>
+    <p>Den bevarte 1997-visinga vert vist direkte frå kjeldemappa i eit isolert vindauge utan skript eller skjemainnsending. Originalfilene vert ikkje endra.</p>
+    <p id="classicArchiveStatus" class="map-status" role="status" aria-live="polite"></p>
+    <button class="primary" id="loadClassicArchive" type="button">Vis klassisk arkiv her</button>
+    <iframe id="classicArchiveFrame" class="classic-archive-frame" title="Isolert vising av det historiske Balladearkivet" sandbox="allow-same-origin" referrerpolicy="no-referrer" hidden></iframe>`;
+  document
+    .querySelector("main.wrap")
+    .insertBefore(classicArchive, document.getElementById("detail"));
+
+  const mapStatus = geography.querySelector("#mapStatus");
+  const placeRecordSelect = geography.querySelector("#placeRecord");
+  const placeSearchInput = geography.querySelector("#placeSearch");
+  const placeVariants = geography.querySelector("#placeVariants");
+  const placeVariantsTitle = geography.querySelector("#placeVariantsTitle");
+  const placeBrowser = geography.querySelector("#placeBrowser");
+  const placeSelection = geography.querySelector("#placeSelection");
+  const geographyMapSlot = geography.querySelector("#geographyMapSlot");
+  const geographyCoverage = geography.querySelector("#geographyCoverage");
+  const mapCanvas = document.createElement("div");
+  mapCanvas.id = "mapCanvas";
+  mapCanvas.className = "map-canvas";
+  mapCanvas.setAttribute("role", "application");
+  mapCanvas.setAttribute(
+    "aria-label",
+    "Interaktivt kart. Bruk stadlista som alternativ.",
+  );
+  homeMapSlot.append(mapCanvas);
+  const uniqueRecordBins = new Set(records.map((record) => record.bin));
+  const mappedRecordBins = new Set(
+    records
+      .filter(
+        (record) =>
+          recordArea(record) ||
+          (record.geographyMatches ?? []).some(
+            (match) => match.registryId && match.geometry,
+          ),
+      )
+      .map((record) => record.bin),
+  );
+  const recordsWithoutMapMatch = uniqueRecordBins.size - mappedRecordBins.size;
+  const mapCoveragePercent = (count) =>
+    new Intl.NumberFormat(["nn-NO", "nb-NO"], {
+      style: "percent",
+      maximumFractionDigits: 1,
+    }).format(count / uniqueRecordBins.size);
+  const coverageText =
+    `${resultCountFormatter.format(mappedRecordBins.size)} av ` +
+    `${resultCountFormatter.format(uniqueRecordBins.size)} oppskrifter ` +
+    `(${mapCoveragePercent(mappedRecordBins.size)}) har fått ein stad på kartet. ` +
+    "Koplingane er gjort automatisk og er enno ikkje kontrollerte, så bruk kartet varsamt – det manglar framleis mykje.";
+  homeGeographyCoverage.textContent = coverageText;
+  geographyCoverage.textContent = coverageText;
+  const recordList = geography.querySelector("#placeRecords");
+  const rawPlaceInput = geography.querySelector("#rawPlace");
+  const precisionSelect = geography.querySelector("#placePrecision");
+  const proposalStatus = geography.querySelector("#proposalStatus");
+  const geographyHeading = geography.querySelector("#geographyTitle");
+  const defaultGeographyHeading = geographyHeading.textContent;
+  const placePanel = geography.querySelector(".place-panel");
+  const placeForm = placePanel.querySelector("#placeForm");
+  const proposalList = placePanel.querySelector("#proposalList");
+  const mapPlaces = new Map();
+  const rawPlaceGroups = new Map();
+  for (const record of records) {
+    if (record.place) {
+      if (!rawPlaceGroups.has(record.place)) {
+        rawPlaceGroups.set(record.place, {
+          rawPlace: record.place,
+          match: record.geographyMatches?.[0] || null,
+          records: [],
+        });
+      }
+      rawPlaceGroups.get(record.place).records.push(record);
+    }
+    for (const match of record.geographyMatches || []) {
+      if (!match.registryId || !match.geometry) continue;
+      const registryId = String(match.registryId);
+      if (!mapPlaces.has(registryId)) {
+        mapPlaces.set(registryId, {
+          registryId,
+          match,
+          records: [],
+          rawPlaces: new Set(),
+          unverifiedGroups: [],
+        });
+      }
+      const place = mapPlaces.get(registryId);
+      if (!place.records.some((candidate) => candidate.bin === record.bin)) {
+        place.records.push(record);
+      }
+      if (record.place) place.rawPlaces.add(record.place);
+    }
+  }
+  const unresolvedNameGroups = new Map();
+  for (const rawPlace of rawPlaceGroups.values()) {
+    if (rawPlace.match || areaIndex.placeAreas?.[rawPlace.rawPlace]) continue;
+    const label =
+      rawPlace.rawPlace.match(/[\p{L}\d]+/u)?.[0] || "Ukjend stadform";
+    const key = normalizeSearch(label) || normalizeSearch(rawPlace.rawPlace);
+    const group = unresolvedNameGroups.get(key) ?? {
+      label,
+      key,
+      rawPlaces: [],
+      records: [],
+      attached: false,
+    };
+    group.rawPlaces.push(rawPlace);
+    group.records.push(...rawPlace.records);
+    unresolvedNameGroups.set(key, group);
+  }
+  for (const group of unresolvedNameGroups.values()) {
+    const sameNamePlaces = [...mapPlaces.values()].filter(
+      (place) => normalizeSearch(place.match.label) === group.key,
+    );
+    if (sameNamePlaces.length === 1) {
+      sameNamePlaces[0].unverifiedGroups.push(group);
+      group.attached = true;
+    }
+  }
+  function announceMapStatus(message) {
+    mapStatus.textContent = message;
+    homeMapStatus.textContent = message;
+  }
+
+  function updateMapStatus(record = selectedMapRecord) {
+    let message;
+    if (!record) {
+      message = `Kartet viser automatiske område- og stadtreff for ${resultCountFormatter.format(mappedRecordBins.size)} oppskrifter. Klikk på eit område.`;
+    } else if (recordArea(record)) {
+      const area = recordArea(record);
+      message = `Automatisk område: ${area.label} (${areaLevelNames[area.level]}) · kjelda seier «${record.place}».`;
+    } else if (!record.geographyMatches?.[0]) {
+      message = `Kjeldestad: ${record.place || "ikkje oppgjeven"}. Ingen automatisk kartkopling er tilgjengeleg.`;
+    } else {
+      message = `Automatisk stadtreff: ${record.geographyMatches[0].label}.`;
+    }
+    announceMapStatus(message);
+  }
+
+  const areaLevelRank = { county: 1, region: 2, municipality: 3 };
+  function areaFeatureCollection() {
+    return {
+      type: "FeatureCollection",
+      features: [...areaByKey.values()]
+        .filter((area) => area.records.size && area.geometry)
+        .sort(
+          (left, right) =>
+            areaLevelRank[left.level] - areaLevelRank[right.level],
+        )
+        .map((area) => ({
+          type: "Feature",
+          properties: {
+            key: area.key,
+            level: area.level,
+            label: area.label,
+            count: area.records.size,
+          },
+          geometry: area.geometry,
+        })),
+    };
+  }
+
+  function mapFeatureCollection() {
+    return {
+      type: "FeatureCollection",
+      features: [...mapPlaces.values()].map(({ registryId, match }) => ({
+        type: "Feature",
+        properties: {
+          registryId,
+          label: match.label,
+          precision: match.precision,
+          featureType: match.featureType,
+          counties: match.counties ?? [],
+          municipalities: match.municipalities ?? [],
+        },
+        geometry: match.geometry,
+      })),
+    };
+  }
+
+  function focusGeometry(geometry, maplibregl = window.maplibregl) {
+    if (!map || !maplibregl || !geometry) return;
+    const positions = [];
+    const collectPositions = (coordinates) => {
+      if (
+        Array.isArray(coordinates) &&
+        coordinates.length >= 2 &&
+        typeof coordinates[0] === "number" &&
+        typeof coordinates[1] === "number"
+      ) {
+        positions.push([coordinates[0], coordinates[1]]);
+        return;
+      }
+      if (Array.isArray(coordinates)) {
+        for (const coordinate of coordinates) collectPositions(coordinate);
+      }
+    };
+    collectPositions(geometry.coordinates);
+    if (!positions.length) return;
+    const bounds = positions.reduce(
+      (result, position) => result.extend(position),
+      new maplibregl.LngLatBounds(positions[0], positions[0]),
+    );
+    map.fitBounds(bounds, { padding: 40, maxZoom: 9, duration: 500 });
+  }
+
+  function highlightArea(key) {
+    if (!map?.getLayer("archive-area-selected")) return;
+    map.setFilter("archive-area-selected", ["==", ["get", "key"], key ?? ""]);
+  }
+
+  function focusMapPlace(record, maplibregl = window.maplibregl) {
+    const area = recordArea(record);
+    highlightArea(area?.key);
+    focusGeometry(
+      area?.geometry ?? record?.geographyMatches?.[0]?.geometry,
+      maplibregl,
+    );
+  }
+
+  function areaPlace(area) {
+    return {
+      area,
+      label: area.label,
+      records: [...area.records].sort(sortByBin),
+    };
+  }
+
+  function placeForRecord(record) {
+    const area = recordArea(record);
+    if (area) return areaPlace(area);
+    const registryId = record.geographyMatches?.[0]?.registryId;
+    return registryId ? mapPlaces.get(String(registryId)) : null;
+  }
+
+  function areaDescription(area) {
+    if (area.level === "region") {
+      return `Region · omfattar ${area.members.join(", ")}`;
+    }
+    if (area.level === "municipality") return `Kommune i ${area.county}`;
+    return "Fylke";
+  }
+
+  function renderPlaceVariants(place) {
+    placeVariants.replaceChildren();
+    if (!place) {
+      placeVariantsTitle.textContent = "Oppskrifter ved vald stad";
+      return;
+    }
+    const label = place.label || place.match?.label || place.rawPlace;
+    placeVariantsTitle.textContent = `${countWithNoun(place.records.length, "oppskrift", "oppskrifter")} · ${label}`;
+    if (place.area) {
+      const description = document.createElement("li");
+      description.className = "place-area-description muted";
+      const sourceForms = [...place.area.rawPlaces].sort((left, right) =>
+        left.localeCompare(right, "nn-NO"),
+      );
+      description.textContent =
+        `${areaDescription(place.area)}. ` +
+        `${countWithNoun(sourceForms.length, "kjeldeform", "kjeldeformer")} er samla her: ` +
+        sourceForms
+          .slice(0, 12)
+          .map((form) => `«${form}»`)
+          .join(", ") +
+        (sourceForms.length > 12 ? " …" : "");
+      placeVariants.append(description);
+    }
+    for (const record of place.records) {
+      const item = document.createElement("li");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "place-row place-variant-row";
+      const titleText = document.createElement("span");
+      titleText.className = "place-row-name";
+      titleText.textContent = displayTitle(record).replace(/\n/g, " / ");
+      const binText = document.createElement("span");
+      binText.className = "place-row-count";
+      binText.textContent = `BIN ${record.bin}`;
+      const rawPlace = document.createElement("small");
+      rawPlace.className = "source-place-value";
+      rawPlace.textContent = `Stad i kjelda: ${record.place}`;
+      button.append(titleText, binText, rawPlace);
+      button.addEventListener("click", () => window.openRecord(record));
+      item.append(button);
+      placeVariants.append(item);
+    }
+  }
+
+  function showPlaceSelection(place, recordsToShow, label, focusMap = true) {
+    const firstRecord = recordsToShow[0];
+    if (!firstRecord) {
+      clearPlaceSelection();
+      return;
+    }
+    selectedPlaceContext = {
+      place,
+      records: recordsToShow,
+      label,
+    };
+    placeBrowser.hidden = true;
+    placeSelection.hidden = false;
+    selectRecord(firstRecord, { focusMap: false });
+    selectedMapRecord = null;
+    geographyHeading.textContent = label;
+    renderPlaceVariants({ ...place, label, records: recordsToShow });
+    placeVariants.scrollTop = 0;
+    highlightArea(place.area?.key);
+    if (focusMap) {
+      requestAnimationFrame(() => {
+        map?.resize();
+        focusGeometry(place.area?.geometry ?? place.match?.geometry);
+      });
+    }
+  }
+
+  function openPlaceInGeography(place) {
+    if (currentPane !== "geography") window.show("geography");
+    showPlaceSelection(
+      place,
+      place.records,
+      place.label ?? place.match?.label,
+      true,
+    );
+  }
+
+  function clearPlaceSelection() {
+    selectedPlaceContext = null;
+    placeBrowser.hidden = false;
+    placeSelection.hidden = true;
+    placeVariants.replaceChildren();
+    placeVariantsTitle.textContent = "Oppskrifter ved vald stad";
+    highlightArea(null);
+  }
+
+  function renderMapPlaceList() {
+    const query = normalizeSearch(placeSearchInput.value);
+    recordList.replaceChildren();
+    const areaLinkedCount = [...areaByKey.values()].reduce(
+      (total, area) => total + area.directRecords.length,
+      0,
+    );
+    geography.querySelector("#placeListSummary").textContent =
+      `${countWithNoun(areaLinkedCount, "oppskrift", "oppskrifter")} i ${countWithNoun(areaByKey.size, "område", "område")} · ` +
+      `${rawPlaceGroups.size} ulike stadformer i kjeldene`;
+
+    const recordMatches = (record) =>
+      [record.bin, record.place, displayTitle(record), record.date].some(
+        (value) => normalizeSearch(value).includes(query),
+      );
+    const areaMatches = (area) =>
+      !query ||
+      [
+        area.label,
+        area.county,
+        ...(area.members ?? []),
+        ...area.rawPlaces,
+      ].some((value) => normalizeSearch(value).includes(query)) ||
+      area.directRecords.some(recordMatches);
+
+    let visibleCount = 0;
+    const appendPlaceButton = (
+      parent,
+      place,
+      recordsToShow,
+      label,
+      detailsText,
+      className = "",
+      share = null,
+    ) => {
+      const item = document.createElement("li");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = `place-row ${className}`.trim();
+      const name = document.createElement("span");
+      name.className = "place-row-name source-place-value";
+      name.textContent = label;
+      const countText = document.createElement("span");
+      countText.className = "place-row-count";
+      countText.textContent = resultCountFormatter.format(recordsToShow.length);
+      countText.setAttribute(
+        "aria-label",
+        countWithNoun(recordsToShow.length, "oppskrift", "oppskrifter"),
+      );
+      const details = document.createElement("small");
+      details.textContent = detailsText;
+      button.append(name, countText, details);
+      if (share !== null) button.style.setProperty("--share", String(share));
+      button.addEventListener("click", () => {
+        showPlaceSelection(
+          place,
+          recordsToShow,
+          label,
+          Boolean(place.area || place.match),
+        );
+      });
+      item.append(button);
+      parent.append(item);
+      visibleCount += 1;
+      return item;
+    };
+    const appendSubheading = (parent, text) => {
+      const heading = document.createElement("li");
+      heading.className = "place-subheading";
+      heading.textContent = text;
+      parent.append(heading);
+    };
+
+    const counties = [...areaByKey.values()]
+      .filter((area) => area.level === "county" && area.records.size)
+      .sort(
+        (left, right) =>
+          right.records.size - left.records.size ||
+          left.label.localeCompare(right.label, "nn-NO"),
+      );
+    for (const county of counties) {
+      const children = [...areaByKey.values()]
+        .filter(
+          (area) =>
+            area.level !== "county" &&
+            area.county === county.label &&
+            area.records.size,
+        )
+        .sort(
+          (left, right) =>
+            right.records.size - left.records.size ||
+            left.label.localeCompare(right.label, "nn-NO"),
+        );
+      const visibleChildren = children.filter(areaMatches);
+      if (query && !visibleChildren.length && !areaMatches(county)) continue;
+      const countyGroup = document.createElement("li");
+      const details = document.createElement("details");
+      details.className = "place-county-group";
+      details.open = Boolean(query);
+      const summary = document.createElement("summary");
+      const countyName = document.createElement("span");
+      countyName.textContent = county.label;
+      const countyCount = document.createElement("span");
+      countyCount.className = "place-row-count";
+      countyCount.textContent = resultCountFormatter.format(
+        county.records.size,
+      );
+      summary.append(countyName, countyCount);
+      summary.setAttribute(
+        "aria-label",
+        `${county.label}: ${countWithNoun(county.records.size, "oppskrift", "oppskrifter")}`,
+      );
+      const placesList = document.createElement("ul");
+      placesList.className = "place-county-items";
+      appendPlaceButton(
+        placesList,
+        areaPlace(county),
+        areaPlace(county).records,
+        `Heile ${county.label}`,
+        county.directRecords.length
+          ? `${countWithNoun(county.directRecords.length, "oppskrift", "oppskrifter")} nemner berre fylket`
+          : "Alle oppskrifter i fylket",
+        "place-county-all",
+      );
+      const maxChild = Math.max(
+        1,
+        ...visibleChildren.map((area) => area.records.size),
+      );
+      const regions = visibleChildren.filter((area) => area.level === "region");
+      const municipalities = visibleChildren.filter(
+        (area) => area.level === "municipality",
+      );
+      if (regions.length) appendSubheading(placesList, "Regionar");
+      for (const area of regions) {
+        appendPlaceButton(
+          placesList,
+          areaPlace(area),
+          areaPlace(area).records,
+          area.label,
+          area.members.join(", "),
+          "place-region",
+          area.records.size / maxChild,
+        );
+      }
+      if (municipalities.length) appendSubheading(placesList, "Kommunar");
+      for (const area of municipalities) {
+        appendPlaceButton(
+          placesList,
+          areaPlace(area),
+          areaPlace(area).records,
+          area.label,
+          `${countWithNoun(area.rawPlaces.size, "kjeldeform", "kjeldeformer")} samla`,
+          "",
+          area.records.size / maxChild,
+        );
+      }
+      details.append(summary, placesList);
+      countyGroup.append(details);
+      recordList.append(countyGroup);
+    }
+
+    const pointOnlyPlaces = [...mapPlaces.values()]
+      .map((place) => ({
+        ...place,
+        records: place.records.filter((record) => !recordArea(record)),
+      }))
+      .filter((place) => place.records.length)
+      .filter(
+        (place) =>
+          !query ||
+          normalizeSearch(place.match.label).includes(query) ||
+          [...place.rawPlaces].some((value) =>
+            normalizeSearch(value).includes(query),
+          ) ||
+          place.records.some(recordMatches),
+      )
+      .sort((left, right) =>
+        left.match.label.localeCompare(right.match.label, "nn-NO"),
+      );
+    if (pointOnlyPlaces.length) {
+      const pointItem = document.createElement("li");
+      const pointDetails = document.createElement("details");
+      pointDetails.className = "place-county-group";
+      pointDetails.open = Boolean(query);
+      const pointSummary = document.createElement("summary");
+      pointSummary.textContent = `Punkttreff utan område · ${countWithNoun(pointOnlyPlaces.length, "stad", "stader")}`;
+      pointDetails.classList.add("place-group-secondary");
+      const pointList = document.createElement("ul");
+      pointList.className = "place-county-items";
+      for (const place of pointOnlyPlaces) {
+        appendPlaceButton(
+          pointList,
+          place,
+          place.records,
+          place.match.label,
+          `${[...place.rawPlaces].map((form) => `«${form}»`).join(", ")} · automatisk SSR-punkt`,
+        );
+      }
+      pointDetails.append(pointSummary, pointList);
+      pointItem.append(pointDetails);
+      recordList.append(pointItem);
+    }
+
+    const unmatchedGroups = [...unresolvedNameGroups.values()]
+      .filter((group) =>
+        group.records.some(
+          (record) => !recordArea(record) && !record.geographyMatches?.length,
+        ),
+      )
+      .filter(
+        (group) =>
+          !query ||
+          normalizeSearch(group.label).includes(query) ||
+          group.rawPlaces.some((place) =>
+            normalizeSearch(place.rawPlace).includes(query),
+          ) ||
+          group.records.some(recordMatches),
+      )
+      .sort((left, right) => left.label.localeCompare(right.label, "nn-NO"));
+    if (unmatchedGroups.length) {
+      const unresolvedListItem = document.createElement("li");
+      const unresolvedDetails = document.createElement("details");
+      unresolvedDetails.className = "unresolved-place-group";
+      unresolvedDetails.open = Boolean(query);
+      const unresolvedSummary = document.createElement("summary");
+      const unresolvedRecordCount = unmatchedGroups.reduce(
+        (total, group) => total + group.records.length,
+        0,
+      );
+      unresolvedSummary.textContent = `Uavklarte kjeldeformer · ${countWithNoun(unresolvedRecordCount, "oppskrift", "oppskrifter")}`;
+      unresolvedDetails.classList.add("place-group-secondary");
+      const groupingNote = document.createElement("p");
+      groupingNote.className = "muted";
+      groupingNote.textContent =
+        "Desse stadformene er usikre eller for lite presise til å plasserast automatisk. Kjeldeforma er bevart.";
+      const unresolvedItems = document.createElement("ul");
+      for (const group of unmatchedGroups) {
+        for (const rawPlace of group.rawPlaces) {
+          appendPlaceButton(
+            unresolvedItems,
+            rawPlace,
+            rawPlace.records,
+            rawPlace.rawPlace,
+            "Ikkje plassert på kartet · kjeldeform bevart",
+          );
+        }
+      }
+      unresolvedDetails.append(
+        unresolvedSummary,
+        groupingNote,
+        unresolvedItems,
+      );
+      unresolvedListItem.append(unresolvedDetails);
+      recordList.append(unresolvedListItem);
+    }
+    if (!visibleCount) {
+      const empty = document.createElement("li");
+      empty.textContent = "Ingen kjeldestadar passar søket.";
+      recordList.append(empty);
+    }
+  }
+
+  for (const record of records) {
+    const option = new Option(
+      `BIN ${record.bin} · ${displayTitle(record).replace(/\n/g, " / ")}`,
+      record.bin,
+    );
+    placeRecordSelect.add(option);
+  }
+
+  function selectRecord(record, { focusMap: shouldFocusMap = true } = {}) {
+    selectedPlaceRecord = record;
+    selectedMapRecord = record;
+    geographyHeading.textContent =
+      recordArea(record)?.label ||
+      record.geographyMatches?.[0]?.label ||
+      record.place?.trim() ||
+      defaultGeographyHeading;
+    placeRecordSelect.value = record.bin;
+    rawPlaceInput.value = record.place || "";
+    draftPoint = null;
+    draftMarker?.remove();
+    draftMarker = null;
+    geography.querySelector("#interpretedPlace").value = "";
+    geography.querySelector("#placeEvidence").value = "";
+    proposalStatus.textContent = "";
+    updateMapStatus(record);
+    renderPlaceVariants(placeForRecord(record));
+    if (map && window.maplibregl && shouldFocusMap) {
+      if (record.geographyMatches?.[0]) {
+        focusMapPlace(record);
+      } else {
+        map.easeTo({ center: [10.7, 61], zoom: 4.7, duration: 500 });
+      }
+    }
+  }
+  placeSearchInput.addEventListener("input", renderMapPlaceList);
+  renderMapPlaceList();
+  selectRecord(selectedPlaceRecord);
+  selectedMapRecord = null;
+  updateMapStatus(null);
+
+  function loadMapLibre() {
+    if (window.maplibregl) return Promise.resolve(window.maplibregl);
+    if (mapReady) return mapReady;
+
+    const stylesheet = document.createElement("link");
+    stylesheet.rel = "stylesheet";
+    stylesheet.href =
+      "https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.css";
+    document.head.append(stylesheet);
+
+    mapReady = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.js";
+      script.referrerPolicy = "no-referrer";
+      script.onload = () => resolve(window.maplibregl);
+      script.onerror = () => {
+        mapReady = null;
+        reject(new Error("MapLibre kunne ikkje lastast."));
+      };
+      document.head.append(script);
+    });
+    return mapReady;
+  }
+
+  async function ensureMap() {
+    if (map) return;
+    if (mapInitialization) return mapInitialization;
+    announceMapStatus("Lastar det opne kartgrensesnittet …");
+    mapInitialization = (async () => {
+      try {
+        const maplibregl = await loadMapLibre();
+        const mapInstance = new maplibregl.Map({
+          container: mapCanvas,
+          style: "https://tiles.openfreemap.org/styles/liberty",
+          center: [10.7, 61],
+          zoom: 4.7,
+          attributionControl: false,
+        });
+        map = mapInstance;
+        new ResizeObserver(() => mapInstance.resize()).observe(mapCanvas);
+        mapInstance.addControl(new maplibregl.NavigationControl(), "top-right");
+        mapInstance.addControl(
+          new maplibregl.AttributionControl({ compact: false }),
+        );
+        mapInstance.once("load", () => {
+          mapInstance.addSource("archive-areas", {
+            type: "geojson",
+            data: areaFeatureCollection(),
+          });
+          mapInstance.addSource("archive-geography", {
+            type: "geojson",
+            data: mapFeatureCollection(),
+          });
+          const levelFilter = (level) => ["==", ["get", "level"], level];
+          mapInstance.addLayer({
+            id: "archive-county-fill",
+            type: "fill",
+            source: "archive-areas",
+            filter: levelFilter("county"),
+            paint: { "fill-color": "#946d37", "fill-opacity": 0.07 },
+          });
+          mapInstance.addLayer({
+            id: "archive-county-line",
+            type: "line",
+            source: "archive-areas",
+            filter: levelFilter("county"),
+            paint: {
+              "line-color": "#7a5a2c",
+              "line-width": 1.4,
+              "line-dasharray": [3, 2],
+            },
+          });
+          mapInstance.addLayer({
+            id: "archive-region-fill",
+            type: "fill",
+            source: "archive-areas",
+            filter: levelFilter("region"),
+            paint: { "fill-color": "#2f6b57", "fill-opacity": 0.12 },
+          });
+          mapInstance.addLayer({
+            id: "archive-region-line",
+            type: "line",
+            source: "archive-areas",
+            filter: levelFilter("region"),
+            paint: { "line-color": "#2f6b57", "line-width": 2.2 },
+          });
+          mapInstance.addLayer({
+            id: "archive-municipality-fill",
+            type: "fill",
+            source: "archive-areas",
+            filter: levelFilter("municipality"),
+            paint: {
+              "fill-color": "#946d37",
+              "fill-opacity": [
+                "interpolate",
+                ["linear"],
+                ["get", "count"],
+                1,
+                0.16,
+                50,
+                0.3,
+                300,
+                0.45,
+              ],
+            },
+          });
+          mapInstance.addLayer({
+            id: "archive-municipality-line",
+            type: "line",
+            source: "archive-areas",
+            filter: levelFilter("municipality"),
+            paint: { "line-color": "#946d37", "line-width": 1 },
+          });
+          mapInstance.addLayer({
+            id: "archive-area-selected",
+            type: "line",
+            source: "archive-areas",
+            filter: ["==", ["get", "key"], ""],
+            paint: { "line-color": "#183c32", "line-width": 3.5 },
+          });
+          mapInstance.addLayer({
+            id: "archive-place-point",
+            type: "circle",
+            source: "archive-geography",
+            minzoom: 7,
+            filter: [
+              "in",
+              ["geometry-type"],
+              ["literal", ["Point", "MultiPoint"]],
+            ],
+            paint: {
+              "circle-color": "#946d37",
+              "circle-radius": 5,
+              "circle-stroke-color": "#fff",
+              "circle-stroke-width": 1.5,
+            },
+          });
+          for (const layer of [
+            "archive-municipality-fill",
+            "archive-region-fill",
+            "archive-county-fill",
+            "archive-place-point",
+          ]) {
+            mapInstance.on("mouseenter", layer, () => {
+              mapInstance.getCanvas().style.cursor = "pointer";
+            });
+            mapInstance.on("mouseleave", layer, () => {
+              mapInstance.getCanvas().style.cursor = "";
+            });
+          }
+          updateMapStatus();
+          if (selectedPlaceContext?.place?.area) {
+            highlightArea(selectedPlaceContext.place.area.key);
+            focusGeometry(selectedPlaceContext.place.area.geometry, maplibregl);
+          } else if (selectedMapRecord) {
+            focusMapPlace(selectedMapRecord, maplibregl);
+          }
+        });
+        let activePopup = null;
+        mapInstance.on("click", (event) => {
+          const layers = [
+            "archive-place-point",
+            "archive-municipality-fill",
+            "archive-region-fill",
+            "archive-county-fill",
+          ].filter((layer) => mapInstance.getLayer(layer));
+          const features = layers.length
+            ? mapInstance.queryRenderedFeatures(event.point, { layers })
+            : [];
+          const byLayer = (layer) =>
+            features.find((feature) => feature.layer.id === layer);
+          const pointFeature = byLayer("archive-place-point");
+          const areaFeature =
+            byLayer("archive-municipality-fill") ??
+            byLayer("archive-region-fill") ??
+            byLayer("archive-county-fill");
+          let place = null;
+          let detailText = "";
+          if (pointFeature) {
+            const pointPlace = mapPlaces.get(
+              String(pointFeature.properties.registryId),
+            );
+            if (pointPlace) {
+              place = { ...pointPlace, label: pointPlace.match.label };
+              detailText = "Automatisk SSR-punkt";
+            }
+          } else if (areaFeature) {
+            const area = areaByKey.get(areaFeature.properties.key);
+            if (area) {
+              place = areaPlace(area);
+              detailText = areaDescription(area);
+            }
+          }
+          if (place) {
+            const content = document.createElement("div");
+            content.className = "map-feature-popup";
+            const heading = document.createElement("strong");
+            heading.textContent = place.label;
+            const description = document.createElement("p");
+            description.textContent = `${detailText} · ${countWithNoun(place.records.length, "oppskrift", "oppskrifter")}`;
+            const listLink = document.createElement("button");
+            listLink.type = "button";
+            listLink.className = "primary";
+            listLink.textContent = "Sjå oppskriftene";
+            listLink.addEventListener("click", () => {
+              activePopup?.remove();
+              openPlaceInGeography(place);
+            });
+            content.append(heading, description, listLink);
+            activePopup?.remove();
+            activePopup = new maplibregl.Popup({
+              maxWidth: "300px",
+              closeButton: true,
+              closeOnClick: true,
+            })
+              .setLngLat(event.lngLat)
+              .setDOMContent(content)
+              .addTo(mapInstance);
+            highlightArea(place.area?.key);
+            if (currentPane === "home") {
+              mapCanvas.scrollIntoView({
+                block: "nearest",
+                behavior: "smooth",
+              });
+            }
+            if (currentPane === "geography") {
+              showPlaceSelection(place, place.records, place.label, false);
+            }
+            return;
+          }
+          if (precisionSelect.value !== "point") {
+            announceMapStatus(
+              "Kartnåla er berre for punktforslag. Område må dokumenterast utan eit tilfeldig punkt.",
+            );
+            return;
+          }
+          if (!placeForm.closest("details")?.open) {
+            announceMapStatus(
+              "Ingen stadtreff på dette punktet. Opne «Føreslå ei stadkopling» før du legg inn eit mellombels punktforslag.",
+            );
+            return;
+          }
+          draftPoint = {
+            longitude: event.lngLat.lng,
+            latitude: event.lngLat.lat,
+          };
+          if (!draftMarker) {
+            draftMarker = new maplibregl.Marker({ color: "#946d37" }).addTo(
+              mapInstance,
+            );
+          }
+          draftMarker.setLngLat([draftPoint.longitude, draftPoint.latitude]);
+          announceMapStatus(
+            `Mellombels punktforslag ${draftPoint.latitude.toFixed(5)}, ${draftPoint.longitude.toFixed(5)} · ikkje stadfesta.`,
+          );
+        });
+      } catch (error) {
+        map?.remove();
+        map = null;
+        mapInitialization = null;
+        announceMapStatus(
+          "Kartet kunne ikkje lastast. Stadlista og skjemaet er framleis tilgjengelege; prøv med nettverkstilgang.",
+        );
+        console.error(error);
+      }
+    })();
+    return mapInitialization;
+  }
+
+  precisionSelect.addEventListener("change", () => {
+    draftPoint = null;
+    draftMarker?.remove();
+    draftMarker = null;
+    geography.querySelector("#pointHelp").textContent =
+      precisionSelect.value === "point"
+        ? "For punkt: klikk på kartet for å leggje til ei føreslått nål. Punktet er ikkje stadfesta."
+        : "Område får ikkje eit tilfeldig punkt. Område må ha dokumentert og godkjend geometri før dei vert viste på kartet.";
+  });
+
+  placeRecordSelect.addEventListener("change", () => {
+    const record = records.find((item) => item.bin === placeRecordSelect.value);
+    if (record) selectRecord(record);
+  });
+
+  geography.querySelector("#placeForm").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const precision = precisionSelect.value;
+    if (precision === "point" && !draftPoint) {
+      proposalStatus.textContent =
+        "Vel eit dokumentert punkt i kartet før du legg inn forslaget.";
+      return;
+    }
+    const suggestedPlaceInput = geography.querySelector("#interpretedPlace");
+    const evidenceInput = geography.querySelector("#placeEvidence");
+    if (!suggestedPlaceInput.value.trim() || !evidenceInput.value.trim()) {
+      proposalStatus.textContent =
+        "Fyll inn stadforslag og dokumentasjonskjelde.";
+      return;
+    }
+    const proposal = {
+      bin: selectedPlaceRecord.bin,
+      sourcePlace: selectedPlaceRecord.place,
+      suggestedPlace: suggestedPlaceInput.value,
+      precision,
+      evidence: evidenceInput.value,
+      point: precision === "point" ? { ...draftPoint } : null,
+    };
+    placeProposals.push(proposal);
+    const item = document.createElement("li");
+    const pointText = proposal.point
+      ? ` · føreslått punkt ${proposal.point.latitude.toFixed(5)}, ${proposal.point.longitude.toFixed(5)}`
+      : "";
+    item.textContent = `BIN ${proposal.bin}: ${proposal.sourcePlace} → ${proposal.suggestedPlace} · ${proposal.precision}${pointText} · Kjelde: ${proposal.evidence}`;
+    geography.querySelector("#proposalList").append(item);
+    proposalStatus.textContent = `Forslag ${placeProposals.length} er berre lagt i minnet til denne sida; det er ikkje sendt eller lagra.`;
+    suggestedPlaceInput.value = "";
+    evidenceInput.value = "";
+    draftPoint = null;
+    draftMarker?.remove();
+    draftMarker = null;
+  });
+
+  function openGeography(record = null) {
+    window.show("geography");
+    if (record) {
+      const place = placeForRecord(record) ?? {
+        rawPlace: record.place || "Ukjend stadform",
+        label: record.place || "Stad i kjelda",
+        records: [record],
+      };
+      const placeRecords = place.records?.length ? place.records : [record];
+      showPlaceSelection(
+        place,
+        [record, ...placeRecords.filter((candidate) => candidate !== record)],
+        place.label || place.match?.label || place.rawPlace,
+        true,
+      );
+    } else {
+      selectedMapRecord = null;
+      geographyHeading.textContent = defaultGeographyHeading;
+      updateMapStatus(null);
+      clearPlaceSelection();
+    }
+  }
+
+  geography.querySelector("#geographyBack").addEventListener("click", () => {
+    const previousView = geographyReturnState;
+    geographyReturnState = null;
+    restoreViewState(previousView);
+  });
+  mapButton.onclick = () => openGeography();
+  placeSelection
+    .querySelector("#placeSelectionBack")
+    .addEventListener("click", () => {
+      clearPlaceSelection();
+      selectedMapRecord = null;
+      geographyHeading.textContent = defaultGeographyHeading;
+      updateMapStatus(null);
+    });
+
+  classicArchive
+    .querySelector("#classicArchiveBack")
+    .addEventListener("click", () => {
+      const previousView = classicReturnState;
+      classicReturnState = null;
+      restoreViewState(previousView);
+    });
+  classicArchive
+    .querySelector("#loadClassicArchive")
+    .addEventListener("click", () => {
+      const status = classicArchive.querySelector("#classicArchiveStatus");
+      const frame = classicArchive.querySelector("#classicArchiveFrame");
+      const archiveUrl = new URL(
+        "data/source/balladearkivet/arkiv.html",
+        document.baseURI,
+      );
+      frame.src = archiveUrl.href;
+      frame.hidden = false;
+      status.textContent = "Lastar den isolerte originalvisinga …";
+    });
+  classicArchive
+    .querySelector("#classicArchiveFrame")
+    .addEventListener("load", () => {
+      classicArchive.querySelector("#classicArchiveStatus").textContent =
+        "Originalsida er lasta frå kjeldemappa i eit isolert vindauge.";
+    });
+
+  const oldAboutClick = document.getElementById("aboutBtn").onclick;
+  document.getElementById("aboutBtn").onclick = () => {
+    oldAboutClick?.();
+    const about = document.getElementById("about");
+    about.replaceChildren();
+    const heading = document.createElement("h1");
+    heading.textContent = "Om arkivet";
+    const status = document.createElement("p");
+    status.textContent =
+      "Dette er ei moderne rekonstruksjon av Balladearkivet frå 1997. Kjeldearkivet er bevart uendra; den moderne tekstvisinga og geografiske registeret vert bygde ut stegvis og må kontrollerast mot originalane.";
+    const rights = document.createElement("p");
+    rights.textContent = `Den moderne visinga har ${new Intl.NumberFormat(["nn-NO", "nb-NO"]).format(records.length)} indekserte oppskrifter og lenkjer til det bevarte originalarkivet. Historiske krediteringar vert attgjevne som historiske opplysningar, ikkje som påstand om noverande ansvar.`;
+    const tradition = document.createElement("p");
+    tradition.textContent =
+      "Arkivet er attgjeve, tradert og bygd ut i folkemusikkens ånd. Attgjeve, fordi kjeldetekstane står slik dei vart skrivne ned, med staving, uvisse og merknader urørte. Tradert, fordi materialet vert ført vidare til nye kvedarar og lesarar, slik visene sjølve har vandra frå munn til munn og frå oppskrift til oppskrift. Bygd ut, fordi nye vegar inn i stoffet – søk, kart, samanlikning og tidfesting – vert lagde til med respekt for det som er overlevert, og alltid skilde frå sjølve kjelda.";
+    const credits = document.createElement("p");
+    credits.textContent =
+      "Historisk fagleg ansvar: Professor Birgit Hertzberg Johnsen, Institutt for kulturstudier, UiO og Velle Espeland, Norsk visearkiv. IT-dokumentasjonsansvar: Christian-Emil Ore. Historisk informasjon oppdatert 9/3-2000.";
+    about.append(heading, status, tradition, rights, credits);
+  };
+
+  const comparisonDialog = document.createElement("dialog");
+  comparisonDialog.className = "comparison-dialog";
+  document.body.append(comparisonDialog);
+
+  const recordsByBin = [...records].sort((left, right) =>
+    left.bin.localeCompare(right.bin, "nn-NO", { numeric: true }),
+  );
+  const recordSummary = (candidate) =>
+    `BIN ${candidate.bin} · ${displayTitle(candidate).replace(/\n/g, " / ")} (TSB ${candidate.id.toUpperCase()})`;
+
+  function makeComparisonPicker(index, initialRecord, onChange) {
+    let selected = initialRecord;
+    const panel = document.createElement("div");
+    panel.className = "comparison-selector";
+    const heading = document.createElement("span");
+    heading.className = "comparison-selector-label";
+    heading.textContent = index === 0 ? "Venstre oppskrift" : "Høgre oppskrift";
+
+    const stepper = document.createElement("div");
+    stepper.className = "comparison-stepper";
+    const previous = document.createElement("button");
+    previous.type = "button";
+    previous.className = "secondary";
+    previous.textContent = "‹";
+    const current = document.createElement("output");
+    current.className = "comparison-current";
+    const next = document.createElement("button");
+    next.type = "button";
+    next.className = "secondary";
+    next.textContent = "›";
+    stepper.append(previous, current, next);
+
+    const searchWrap = document.createElement("div");
+    searchWrap.className = "comparison-search";
+    const search = document.createElement("input");
+    search.type = "search";
+    search.id = `comparisonSearch${index + 1}`;
+    search.autocomplete = "off";
+    search.placeholder = "Søk etter tittel, BIN, TSB eller stad";
+    search.setAttribute(
+      "aria-label",
+      `Søk etter oppskrift til ${heading.textContent.toLocaleLowerCase("nn")}`,
+    );
+    search.setAttribute("role", "combobox");
+    search.setAttribute("aria-expanded", "false");
+    const hitList = document.createElement("ul");
+    hitList.className = "comparison-hits";
+    hitList.id = `comparisonHits${index + 1}`;
+    hitList.setAttribute("role", "listbox");
+    hitList.hidden = true;
+    search.setAttribute("aria-controls", hitList.id);
+    const status = document.createElement("p");
+    status.className = "comparison-search-status muted";
+    status.setAttribute("aria-live", "polite");
+    searchWrap.append(search, hitList);
+
+    const update = () => {
+      const position = recordsByBin.indexOf(selected);
+      current.textContent = recordSummary(selected);
+      previous.disabled = position <= 0;
+      next.disabled = position >= recordsByBin.length - 1;
+      previous.setAttribute(
+        "aria-label",
+        previous.disabled
+          ? "Ingen førre BIN"
+          : `Førre BIN: ${recordsByBin[position - 1].bin}`,
+      );
+      next.setAttribute(
+        "aria-label",
+        next.disabled
+          ? "Ingen neste BIN"
+          : `Neste BIN: ${recordsByBin[position + 1].bin}`,
+      );
+      previous.title = previous.getAttribute("aria-label");
+      next.title = next.getAttribute("aria-label");
+    };
+    const choose = (candidate) => {
+      selected = candidate;
+      search.value = "";
+      renderHits();
+      update();
+      onChange();
+    };
+    const step = (offset) => {
+      const candidate = recordsByBin[recordsByBin.indexOf(selected) + offset];
+      if (candidate) choose(candidate);
+    };
+    previous.addEventListener("click", () => step(-1));
+    next.addEventListener("click", () => step(1));
+
+    function renderHits() {
+      const query = normalizeSearch(search.value);
+      hitList.replaceChildren();
+      if (!query) {
+        hitList.hidden = true;
+        search.setAttribute("aria-expanded", "false");
+        status.textContent =
+          "Bruk ‹ › for nabo-BIN, eller søk for å hente ei anna oppskrift.";
+        return;
+      }
+      const hits = recordsByBin.filter((candidate) =>
+        [
+          displayTitle(candidate),
+          candidate.bin,
+          candidate.id,
+          candidate.originalTitle,
+          candidate.place,
+          ...(candidate.listAssertions ?? []).map(
+            (assertion) => assertion.page_title,
+          ),
+        ].some((value) => normalizeSearch(value).includes(query)),
+      );
+      status.textContent = hits.length
+        ? `${countWithNoun(hits.length, "treff", "treff")}${hits.length > 60 ? " · viser dei 60 første, skriv meir for å snevre inn" : ""}`
+        : "Ingen treff. Prøv ein annan tittel eller eit BIN.";
+      for (const candidate of hits.slice(0, 60)) {
+        const item = document.createElement("li");
+        item.setAttribute("role", "option");
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = recordSummary(candidate);
+        button.addEventListener("click", () => {
+          choose(candidate);
+          search.focus();
+        });
+        item.append(button);
+        hitList.append(item);
+      }
+      hitList.hidden = !hits.length;
+      search.setAttribute("aria-expanded", String(Boolean(hits.length)));
+    }
+    search.addEventListener("input", renderHits);
+    search.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        hitList.querySelector("button")?.focus();
+      } else if (event.key === "Enter") {
+        event.preventDefault();
+        hitList.querySelector("button")?.click();
+      } else if (event.key === "Escape" && search.value) {
+        event.preventDefault();
+        event.stopPropagation();
+        search.value = "";
+        renderHits();
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        comparisonDialog.close();
+      }
+    });
+    hitList.addEventListener("keydown", (event) => {
+      const buttons = [...hitList.querySelectorAll("button")];
+      const position = buttons.indexOf(document.activeElement);
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        buttons[Math.min(position + 1, buttons.length - 1)]?.focus();
+      } else if (event.key === "ArrowUp") {
+        event.preventDefault();
+        (position <= 0 ? search : buttons[position - 1]).focus();
+      }
+    });
+    renderHits();
+    update();
+    panel.append(heading, stepper, searchWrap, status);
+    return {
+      panel,
+      get record() {
+        return selected;
+      },
+    };
+  }
+
+  function showVariantComparison(record) {
+    comparisonDialog.replaceChildren();
+
+    const dialogHeader = document.createElement("div");
+    dialogHeader.className = "comparison-header";
+    const heading = document.createElement("h2");
+    heading.textContent = "Samanlikn oppskrifter";
+    const closeIcon = document.createElement("button");
+    closeIcon.className = "secondary comparison-icon-close";
+    closeIcon.type = "button";
+    closeIcon.setAttribute("aria-label", "Lukk samanlikning");
+    closeIcon.textContent = "×";
+    closeIcon.addEventListener("click", () => comparisonDialog.close());
+    dialogHeader.append(heading, closeIcon);
+
+    const intro = document.createElement("p");
+    intro.className = "muted";
+    intro.textContent =
+      "Bla til nabo-BIN med ‹ ›, eller søk i heile arkivet. Kjeldetekstane vert viste uendra.";
+    const controls = document.createElement("div");
+    controls.className = "comparison-controls";
+    const panes = document.createElement("div");
+    panes.className = "comparison-panes";
+
+    const sameType = records.find(
+      (candidate) => candidate.id === record.id && candidate.bin !== record.bin,
+    );
+    const neighbour =
+      sameType ??
+      recordsByBin[recordsByBin.indexOf(record) + 1] ??
+      recordsByBin[0];
+    let renderPanes = () => {};
+    const selectors = [record, neighbour].map((initialRecord, index) =>
+      makeComparisonPicker(index, initialRecord, () => renderPanes()),
+    );
+    for (const selector of selectors) controls.append(selector.panel);
+
+    renderPanes = () => {
+      panes.replaceChildren();
+      for (const selector of selectors) {
+        const candidate = selector.record;
+        const article = document.createElement("article");
+        article.className = "comparison-pane";
+        const title = document.createElement("h3");
+        title.textContent = displayTitle(candidate);
+        const identifier = document.createElement("p");
+        identifier.className = "muted";
+        identifier.textContent = `TSB ${candidate.id.toUpperCase()} · BIN ${candidate.bin}`;
+        article.append(title, identifier);
+        if (candidate.intro) {
+          const introText = document.createElement("p");
+          introText.textContent = candidate.intro;
+          article.append(introText);
+        }
+        for (const row of candidate.rows) {
+          const verse = document.createElement("div");
+          verse.className = "comparison-verse";
+          const number = document.createElement("span");
+          number.className = "muted";
+          number.textContent = row.num;
+          const text = document.createElement("pre");
+          text.textContent = displayStanzaText(row);
+          verse.append(number, text);
+          article.append(verse);
+        }
+        const citation = document.createElement("details");
+        const citationSummary = document.createElement("summary");
+        citationSummary.textContent = "Kjelde og fullstendige merknader";
+        const citationText = document.createElement("p");
+        citationText.textContent = `${candidate.signature || "Signatur ikkje oppgjeven"}\n${candidate.note || "Ingen ekstra merknad oppgjeven"}`;
+        citation.append(citationSummary, citationText);
+        article.append(citation);
+        panes.append(article);
+      }
+    };
+    renderPanes();
+    comparisonDialog.append(dialogHeader, intro, controls, panes);
+    comparisonDialog.showModal();
+  }
+
+  const originalRecordOpen = window.openRecord;
+  if (typeof originalRecordOpen === "function") {
+    window.openRecord = (record) => {
+      activeRecord = record;
+      detailReturnState = captureViewState();
+      originalRecordOpen(record);
+      const detail = document.getElementById("detail");
+      const backButton = detail.querySelector(".back");
+      if (backButton) {
+        backButton.textContent = "← Til førre vising";
+        backButton.onclick = () => {
+          const previousView = detailReturnState;
+          detailReturnState = null;
+          restoreViewState(previousView);
+        };
+      }
+      const tabs = detail.querySelector(".tabs");
+      const reading = detail.querySelector(".reading");
+      const side = detail.querySelector(".detailgrid > aside");
+      if (!tabs || !reading || !side) return;
+      detail.scrollTop = 0;
+      reading.scrollTop = 0;
+      [...reading.querySelectorAll(".verse")].forEach((verse, index) => {
+        const row = record.rows[index];
+        const lines = verse.querySelector(".lines");
+        if (!row || !lines) return;
+        verse.classList.remove("note");
+        lines.textContent = displayStanzaText(row);
+      });
+      const versionStatus = detail.querySelector("p.muted");
+      if (versionStatus) {
+        versionStatus.textContent =
+          "Importert arkivversjon · kjeldeteksten er ikkje redaksjonelt endra i denne visinga.";
+      }
+      const detailTitle = detail.querySelector("h1");
+      if (detailTitle) {
+        detailTitle.textContent = displayTitle(record);
+        const rawTitle = sourceTitle(record);
+        if (
+          rawTitle &&
+          rawTitle.replace(/\s+/g, " ").trim() !==
+            displayTitle(record).replace(/\s+/g, " ").trim()
+        ) {
+          const rawTitleNote = document.createElement("p");
+          rawTitleNote.className = "muted title-source-note";
+          rawTitleNote.textContent = `Tittel slik han står i kjelda: ${rawTitle}`;
+          detailTitle.after(rawTitleNote);
+        }
+        const sourceListTitle = listedTitle(record);
+        let titleSourceText = null;
+        if (!hasText(record.title) && sourceListTitle) {
+          titleSourceText =
+            `Vist tittel frå kjelderegister: ${sourceListTitle}. ` +
+            "Oppskrifta har ikkje ei utfylt tittel i H2-feltet.";
+        } else if (!hasText(record.title) && hasText(record.originalTitle)) {
+          titleSourceText =
+            "Arkivet har ingen tittel for denne oppskrifta; den viste tittelen er originaltittelen i oppskrifta.";
+        } else if (!rawTitle) {
+          titleSourceText = "Arkivet har ingen tittel for denne oppskrifta.";
+        }
+        if (titleSourceText) {
+          const titleSource = document.createElement("p");
+          titleSource.className = "muted title-source-note";
+          titleSource.textContent = titleSourceText;
+          detailTitle.after(titleSource);
+        }
+      }
+      const sourceActions = [...tabs.querySelectorAll("button")].slice(1);
+      tabs.replaceChildren();
+
+      const compareButton = document.createElement("button");
+      compareButton.className = "secondary";
+      compareButton.type = "button";
+      compareButton.textContent = "Samanlikn oppskrifter";
+      compareButton.addEventListener("click", () =>
+        showVariantComparison(record),
+      );
+      tabs.append(compareButton);
+
+      const printButton = document.createElement("button");
+      printButton.className = "secondary print-record";
+      printButton.type = "button";
+      printButton.textContent = "Skriv ut / lag PDF";
+      printButton.addEventListener("click", () => window.print());
+      tabs.append(printButton);
+
+      if (record.place) {
+        const mapButton = document.createElement("button");
+        mapButton.className = "secondary";
+        mapButton.type = "button";
+        mapButton.textContent = "Stad på kart";
+        mapButton.addEventListener("click", () => {
+          openGeography(record);
+        });
+        tabs.append(mapButton);
+      }
+
+      const classicButton = document.createElement("button");
+      classicButton.className = "secondary";
+      classicButton.type = "button";
+      classicButton.textContent = "Klassisk originalvising";
+      classicButton.setAttribute("aria-pressed", "false");
+      let modernReading = null;
+      classicButton.addEventListener("click", () => {
+        if (modernReading) {
+          reading.replaceChildren(...modernReading);
+          modernReading = null;
+          classicButton.textContent = "Klassisk originalvising";
+          classicButton.setAttribute("aria-pressed", "false");
+        } else {
+          modernReading = [...reading.childNodes];
+          showClassicSource(record, reading, () => classicButton.click());
+          classicButton.textContent = "Moderne visning";
+          classicButton.setAttribute("aria-pressed", "true");
+        }
+        reading.scrollTop = 0;
+      });
+      tabs.append(classicButton);
+
+      side.replaceChildren();
+      const sourceDetails = document.createElement("details");
+      sourceDetails.className = "record-information";
+      const sourceSummary = document.createElement("summary");
+      sourceSummary.textContent = "Kjeldeinformasjon";
+      const definitionList = document.createElement("dl");
+      definitionList.className = "meta";
+      for (const [label, value] of [
+        ["BIN", record.bin],
+        ["TSB", record.id],
+        ["Datering", record.date],
+        ["Innsamlar", record.collector],
+        ["Kjeldeperson", record.person],
+        ["Stad oppgjeven i arkivet", record.place],
+        ["Signatur", record.signature],
+        ["Oppgjeven originaltittel", record.originalTitle],
+      ]) {
+        if (!value) continue;
+        const term = document.createElement("dt");
+        term.textContent = label;
+        const description = document.createElement("dd");
+        description.textContent = value;
+        definitionList.append(term, description);
+      }
+      const copy = document.createElement("button");
+      copy.className = "secondary";
+      copy.type = "button";
+      copy.textContent = "Kopier kjeldereferanse";
+      copy.addEventListener("click", async () => {
+        const text = `Balladearkivet 1997 · BIN ${record.bin} · TSB ${record.id} · ${record.signature}\n${record.notepath}`;
+        try {
+          await navigator.clipboard.writeText(text);
+          copy.textContent = "Kopiert";
+        } catch (error) {
+          console.error(error);
+          window.prompt("Kopier referansen:", text);
+        }
+      });
+      sourceDetails.append(sourceSummary, definitionList, copy);
+
+      const noteDetails = document.createElement("details");
+      noteDetails.className = "record-information";
+      const noteSummary = document.createElement("summary");
+      noteSummary.textContent = "Fullstendige ekstra opplysningar";
+      const noteText = document.createElement("div");
+      noteText.className = "noteText";
+      noteText.textContent =
+        record.note || "Ingen ekstra opplysningar oppgjevne.";
+      noteDetails.append(noteSummary, noteText);
+
+      const fileDetails = document.createElement("details");
+      const fileSummary = document.createElement("summary");
+      fileSummary.textContent = "Originalfiler";
+      const fileNames = document.createElement("p");
+      fileNames.textContent = `${record.path}\n${record.notepath}`;
+      fileDetails.append(fileSummary, fileNames);
+      const additionalActions = document.createElement("details");
+      additionalActions.className = "additional-actions";
+      const actionsSummary = document.createElement("summary");
+      actionsSummary.textContent = "Fleire handlingar";
+      additionalActions.append(actionsSummary);
+      for (const action of sourceActions.slice(0, 3)) {
+        additionalActions.append(action);
+      }
+      additionalActions.append(fileDetails);
+      side.append(sourceDetails, noteDetails, additionalActions);
+    };
+  }
+
+  function showClassicSource(record, reading, returnToModern) {
+    reading.replaceChildren();
+    const toolbar = document.createElement("div");
+    toolbar.className = "classic-toolbar";
+    const heading = document.createElement("h2");
+    heading.textContent = "Klassisk originalvising";
+    const modernButton = document.createElement("button");
+    modernButton.type = "button";
+    modernButton.className = "primary";
+    modernButton.textContent = "← Tilbake til moderne visning";
+    modernButton.addEventListener("click", returnToModern);
+    toolbar.append(heading, modernButton);
+    const note = document.createElement("p");
+    note.className = "privacy-note";
+    note.textContent =
+      "Dette er ei isolert vising av original-HTML-en for denne oppskrifta. Ho vert opna direkte frå kjeldemappa; skript og skjemainnsending er sperra.";
+    const fileSelect = document.createElement("select");
+    fileSelect.setAttribute("aria-label", "Vel originalfil");
+    const mainOption = new Option(record.path, "main");
+    const noteOption = new Option(record.notepath, "note");
+    fileSelect.add(mainOption);
+    fileSelect.add(noteOption);
+    const frame = document.createElement("iframe");
+    frame.className = "classic-frame";
+    frame.setAttribute("sandbox", "allow-same-origin");
+    frame.setAttribute("referrerpolicy", "no-referrer");
+    frame.title = `Isolert klassisk originalvising for BIN ${record.bin}`;
+
+    const renderFrame = () => {
+      const sourcePath =
+        fileSelect.value === "note" ? record.notepath : record.path;
+      const relativePath = sourcePath
+        .split("/")
+        .slice(1)
+        .map((part) => encodeURIComponent(part))
+        .join("/");
+      frame.src = new URL(
+        relativePath,
+        new URL("data/source/balladearkivet/", document.baseURI),
+      ).href;
+    };
+    fileSelect.addEventListener("change", renderFrame);
+    renderFrame();
+    reading.append(toolbar, note, fileSelect, frame);
+  }
+
+  // Public site: no editorial login, and feedback is sent as an e-mail draft
+  // from the reader's own mail program; nothing is stored by the site.
+  document.getElementById("loginBtn")?.remove();
+  const feedbackDialog = document.createElement("dialog");
+  feedbackDialog.className = "comparison-dialog feedback-dialog";
+  document.body.append(feedbackDialog);
+  document.getElementById("feedbackBtn").onclick = () => {
+    const record = currentPane === "detail" ? activeRecord : null;
+    feedbackDialog.replaceChildren();
+    const header = document.createElement("div");
+    header.className = "comparison-header";
+    const heading = document.createElement("h2");
+    heading.textContent = "Meld feil eller manglar";
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "secondary comparison-icon-close";
+    close.setAttribute("aria-label", "Lukk");
+    close.textContent = "×";
+    close.addEventListener("click", () => feedbackDialog.close());
+    header.append(heading, close);
+    const scope = document.createElement("p");
+    scope.className = "muted";
+    scope.textContent = record
+      ? `Gjeld «${displayTitle(record).replace(/\n/g, " / ")}» · BIN ${record.bin} · TSB ${record.id.toUpperCase()}`
+      : "Generell melding om Balladearkivet";
+    const label = document.createElement("label");
+    label.htmlFor = "feedbackText";
+    label.textContent = "Kva har du funne?";
+    const text = document.createElement("textarea");
+    text.id = "feedbackText";
+    text.rows = 6;
+    text.placeholder = "Skildr feilen, kva som manglar, eller kjelda for ei retting.";
+    const note = document.createElement("p");
+    note.className = "muted";
+    note.textContent =
+      "Meldinga vert opna som ein e-post til post@lurenstudio.no i e-postprogrammet ditt. Retting skjer berre etter fagleg vurdering.";
+    const send = document.createElement("button");
+    send.type = "button";
+    send.className = "primary";
+    send.textContent = "Skriv e-post";
+    send.addEventListener("click", () => {
+      const subject = record
+        ? `Balladearkivet: BIN ${record.bin} (${record.id.toUpperCase()})`
+        : "Balladearkivet: melding";
+      const body = `${scope.textContent}\n\n${text.value}`;
+      window.location.href =
+        `mailto:post@lurenstudio.no?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      feedbackDialog.close();
+    });
+    const form = document.createElement("div");
+    form.className = "feedback-form";
+    form.append(label, text, note, send);
+    feedbackDialog.append(header, scope, form);
+    feedbackDialog.showModal();
+    text.focus();
+  };
+
+  // Chrome may swallow Escape in focused text fields inside modal dialogs.
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || event.defaultPrevented) return;
+    const openDialogs = [...document.querySelectorAll("dialog[open]")];
+    const topDialog = openDialogs.at(-1);
+    if (!topDialog) return;
+    const field = event.target;
+    if (
+      field instanceof HTMLInputElement &&
+      field.type === "search" &&
+      field.value
+    ) {
+      return;
+    }
+    event.preventDefault();
+    topDialog.close();
+  });
+
+  window.render();
+  ensureMap();
+})();

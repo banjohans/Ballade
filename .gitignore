@@ -1,0 +1,16 @@
+# Verified source ZIPs stay local; the extracted archive in data/source is published.
+/balladearkivet.zip
+/balladearkiv-prosjektutkast.zip
+
+# Derived data: publish the site indexes and reports, keep API caches local.
+/data/derived/*
+!/data/derived/archive-data.js
+!/data/derived/area-index.js
+!/data/derived/import-report.json
+!/data/derived/geography-reconciliation-report.json
+!/data/derived/area-index-report.json
+
+__pycache__/
+*.py[cod]
+.DS_Store
+copilot-instructions.md

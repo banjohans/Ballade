@@ -1,0 +1,66 @@
+{
+  "encoding_overrides": {
+    "balladearkivet/ballader_om_ball_eng/om_ballader_eng.html": "windows-1252",
+    "balladearkivet/om_ballpro/balpro.html": "windows-1252"
+  },
+  "group_counts": {
+    "a": 1051,
+    "b": 161,
+    "c": 68,
+    "d": 1087,
+    "e": 790,
+    "f": 557
+  },
+  "issues": {
+    "empty-title": 32,
+    "parser:fnote: unclosed-tags:HTML": 3714,
+    "parser:fnote: unmatched-end-tags:1": 27,
+    "parser:fnote: unmatched-end-tags:19": 1,
+    "parser:fnote: unmatched-end-tags:2": 13,
+    "parser:fnote: unmatched-end-tags:5": 1,
+    "parser:main: unclosed-tags:HTML": 3714,
+    "parser:main: unmatched-end-tags:1": 25,
+    "parser:main: unmatched-end-tags:19": 1,
+    "parser:main: unmatched-end-tags:2": 13,
+    "parser:main: unmatched-end-tags:5": 1
+  },
+  "listing_indexes": {
+    "listing_file_count": 1650,
+    "unresolved_variant_link_count": 0,
+    "unresolved_variant_link_samples": [],
+    "variant_link_count": 24297
+  },
+  "pair_pre_table_mismatch_count": 0,
+  "paired_fnote_count": 3714,
+  "parser_version": "3",
+  "quality_counts": {
+    "empty_title": 32,
+    "missing_or_empty_collector": 2,
+    "missing_or_empty_date": 11,
+    "missing_or_empty_place": 9,
+    "missing_or_empty_source_person": 18,
+    "missing_signature": 11,
+    "place_uten_lokalisering": 119,
+    "place_uten_lokalitet": 176
+  },
+  "raw_date_value_count": 246,
+  "raw_place_value_count": 614,
+  "records_without_list_links": 0,
+  "source_bytes": 35034354,
+  "source_file_count": 9091,
+  "stanza_count": 39839,
+  "unique_bin_count": 3714,
+  "unique_tsb_count": 239,
+  "unknown_tag_counts": {
+    "GUNNAR": 1,
+    "IDDAN": 1,
+    "JULANDS": 1,
+    "KÚNG": 1,
+    "NFS": 1,
+    "NOTE": 2,
+    "SOPHUS": 1,
+    "TEKST": 1,
+    "UKJENT": 1
+  },
+  "variant_count": 3714
+}
