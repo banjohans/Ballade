@@ -628,11 +628,20 @@
 }
 
 /* Floating player, modelled on the Banjovestland paper-card player */
+/* Its own dark green and gold palette, so it reads as a separate instrument on top of the light page. */
 .audio-mini-player {
-  --amp-accent: var(--green);
-  --amp-paper: #fbfaf6;
-  --amp-paper-2: #f0ede4;
-  --amp-paper-3: #e2ddd0;
+  --amp-accent: #d9b46a;
+  --amp-on-accent: #16302a;
+  --amp-paper: #173a33;
+  --amp-paper-2: #224a41;
+  --amp-paper-3: #34604f;
+  --amp-field: #1d443b;
+  --ink: #f4efe2;
+  --muted: #b5c7bf;
+  --border: #34604f;
+  --green: #e2c486;
+  --gold: #d9b46a;
+  color-scheme: dark;
   position: fixed;
   bottom: calc(12px + env(safe-area-inset-bottom));
   left: 50%;
@@ -641,13 +650,29 @@
   margin: 0;
   padding: 8px 12px 4px 10px;
   transform: translateX(-50%);
+  border: 1px solid #d9b46a40;
   border-radius: 14px;
-  background: var(--amp-paper);
+  background: linear-gradient(115deg, #143530, #1d473e 60%, #22503f);
   color: var(--ink);
   box-shadow:
-    0 1px 2px #00000012,
-    0 12px 32px #10231e30;
-  transition: box-shadow 0.4s;
+    0 1px 2px #0000001f,
+    0 14px 36px #0b1e1a59;
+  transition: box-shadow 0.4s, border-color 0.4s;
+}
+
+.audio-mini-player .amp-panel {
+  border: 1px solid #d9b46a40;
+}
+
+.audio-mini-player .audio-disclaimer {
+  border-left-color: var(--amp-accent);
+  background: #ffffff0d;
+  color: var(--muted);
+}
+
+.audio-mini-player :focus-visible {
+  outline: 2px solid var(--amp-accent);
+  outline-offset: 2px;
 }
 
 .audio-mini-player[hidden] {
@@ -778,9 +803,7 @@ body.has-audio-player .comparison-pane {
 }
 
 .audio-mini-player.is-playing {
-  box-shadow:
-    0 0 0 1.5px #24584d66,
-    0 12px 32px #10231e30;
+  border-color: #d9b46a99;
 }
 
 .amp-icon {
@@ -1107,7 +1130,7 @@ body.has-audio-player .comparison-pane {
   padding: 0 10px;
   border: 1.5px solid var(--amp-paper-3);
   border-radius: 999px;
-  background: #fff;
+  background: var(--amp-field);
   color: var(--ink);
   font-size: 13px;
   font-weight: 800;
@@ -1121,7 +1144,7 @@ body.has-audio-player .comparison-pane {
 .amp-loop-point.is-set {
   border-color: var(--gold);
   background: var(--gold);
-  color: #fff;
+  color: var(--amp-on-accent);
 }
 
 .amp-loop-label {
@@ -1149,7 +1172,7 @@ body.has-audio-player .comparison-pane {
   padding: 4px 8px;
   border: 1px solid var(--amp-paper-3);
   border-radius: 999px;
-  background: #fff;
+  background: var(--amp-field);
   color: var(--ink);
   font: inherit;
   font-variant-numeric: tabular-nums;
@@ -1254,7 +1277,7 @@ body.has-audio-player .comparison-pane {
   padding: 10px 16px;
   border: 1px solid var(--border);
   border-radius: 999px;
-  background: #fff;
+  background: var(--amp-field);
   color: var(--ink);
   font: inherit;
 }
@@ -1274,7 +1297,7 @@ body.has-audio-player .comparison-pane {
   padding: 6px 13px;
   border: 1px solid var(--amp-paper-3);
   border-radius: 999px;
-  background: #fff;
+  background: var(--amp-field);
   color: var(--ink);
   font-size: 12.5px;
   font-weight: 600;
@@ -1288,7 +1311,7 @@ body.has-audio-player .comparison-pane {
 .amp-chip[aria-pressed="true"] {
   border-color: var(--amp-accent);
   background: var(--amp-accent);
-  color: #fff;
+  color: var(--amp-on-accent);
 }
 
 .amp-section-head {
@@ -1376,7 +1399,7 @@ body.has-audio-player .comparison-pane {
   align-items: center;
   overflow: hidden;
   border-radius: 12px;
-  background: #fff;
+  background: var(--amp-field);
   box-shadow: inset 0 0 0 1px var(--amp-paper-3);
   transition: box-shadow 0.2s;
 }
@@ -1420,7 +1443,7 @@ body.has-audio-player .comparison-pane {
   margin-right: 10px;
   border-radius: 50%;
   background: var(--amp-accent);
-  color: #fff;
+  color: var(--amp-on-accent);
 }
 
 .amp-group-play:hover {
@@ -1529,7 +1552,7 @@ body.has-audio-player .comparison-pane {
 .amp-track.is-reordering {
   position: relative;
   z-index: 1;
-  background: #fff;
+  background: var(--amp-field);
   box-shadow: 0 8px 24px #10231e33;
 }
 

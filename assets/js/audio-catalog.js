@@ -1076,43 +1076,39 @@
       }
     }
 
-    /**
-     * Lock screen, notification, headset and keyboard media keys. Only previous/next are
-     * registered for skipping (no ±10 s handlers), so iOS and Android show track buttons and a scrubber.
-     */
+    /** Lock screen, notification, headset and keyboard media keys: play/pause, previous/next track and scrubbing. */
     setupMediaSession() {
       if (!("mediaSession" in navigator)) return;
-      const handlers = {
-        play: () => (this.queue.currentId ? this.play() : this.togglePlay()),
-        pause: () => this.pause(),
-        stop: () => {
-          this.pause();
-          this.audio.currentTime = 0;
-        },
-        previoustrack: () => this.previous(),
-        nexttrack: () => this.next(),
-        seekto: (details) => {
-          if (!Number.isFinite(details.seekTime)) return;
-          if (details.fastSeek && typeof this.audio.fastSeek === "function") {
-            this.audio.fastSeek(details.seekTime);
-          } else {
-            this.audio.currentTime = details.seekTime;
-          }
-          this.updatePositionState();
-        },
-        seekbackward: null,
-        seekforward: null,
-      };
-      for (const [action, handler] of Object.entries(handlers)) {
-        try {
-          navigator.mediaSession.setActionHandler(action, handler);
-        } catch {
-          // Unsupported actions are ignored by design.
-        }
-      }
+      this.registerMediaActions();
+      // WebKit rebuilds the lock-screen command set when a media element becomes the active session,
+      // so the handlers are registered again each time a recording starts.
+      this.audio.addEventListener("playing", () => this.registerMediaActions());
       ["play", "pause", "durationchange", "seeked", "ratechange", "emptied"].forEach((name) =>
         this.audio.addEventListener(name, () => this.updatePositionState()),
       );
+    }
+
+    registerMediaActions() {
+      const session = navigator.mediaSession;
+      const set = (action, handler) => {
+        try {
+          session.setActionHandler(action, handler);
+        } catch {
+          // Unsupported actions are ignored by design.
+        }
+      };
+      // Clear the ±10 s actions first so iOS and Android show track buttons instead.
+      set("seekbackward", null);
+      set("seekforward", null);
+      set("play", () => (this.queue.currentId ? this.play() : this.togglePlay()));
+      set("pause", () => this.pause());
+      set("previoustrack", () => this.previous());
+      set("nexttrack", () => this.next());
+      set("seekto", (details) => {
+        if (!Number.isFinite(details.seekTime)) return;
+        this.audio.currentTime = details.seekTime;
+        this.updatePositionState();
+      });
     }
 
     updatePositionState() {
