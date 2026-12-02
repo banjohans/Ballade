@@ -109,6 +109,9 @@
   let browseUncertainDates = false;
   let currentPane = "home";
   let browseReturnState = null;
+  // The view a header search started from; clearing or cancelling the search returns there.
+  let searchOriginState = null;
+  let lastHeaderQuery = "";
   let geographyReturnState = null;
   let classicReturnState = null;
   let detailReturnState = null;
@@ -170,9 +173,29 @@
 
   function displayTitle(record) {
     const title = sourceTitle(record);
-    return title
-      ? indexTitle(title)
+    if (title) return indexTitle(title);
+    const incipit = firstTextLine(record);
+    return incipit
+      ? `Utan tittel – «${incipit}»`
       : `Utan tittel (TSB ${record.id.toUpperCase()})`;
+  }
+
+  // The first text line identifies a recipe without a title. It is shown as a quote and is
+  // never stored as a title.
+  function firstTextLine(record, maxLength = 60) {
+    for (const row of record.rows ?? []) {
+      const line = String(row.text ?? "")
+        .split(/\n/)
+        .map((part) => part.replace(/\s+/g, " ").trim())
+        .find((part) => /\p{L}/u.test(part));
+      if (line) {
+        const characters = Array.from(line);
+        return characters.length > maxLength
+          ? `${characters.slice(0, maxLength - 1).join("").trimEnd()}…`
+          : line;
+      }
+    }
+    return "";
   }
 
   function displayStanzaText(row) {
@@ -522,7 +545,21 @@
       .map(([form]) => form);
   }
 
+  const TSB_QUERY = /^(?:tsb\s*)?([a-f])?\s*0*(\d{1,3})\s*([a-z])?$/;
+  function tsbQueryMatches(record, query) {
+    const match = TSB_QUERY.exec(query);
+    if (!match || (!match[1] && !query.startsWith("tsb"))) return false;
+    const id = /^([a-f])(\d{3})([a-z]?)$/.exec(record.id.toLowerCase());
+    if (!id) return false;
+    if (match[1] && id[1] !== match[1]) return false;
+    if (Number(id[2]) !== Number(match[2])) return false;
+    return !match[3] || id[3] === match[3];
+  }
+
   function findSearchMatch(entry, query, mode) {
+    if (tsbQueryMatches(entry.record, query)) {
+      return { score: 1000, reason: "Treff i TSB" };
+    }
     for (const field of entry.fields) {
       if (field.value.includes(query)) {
         return {
@@ -969,6 +1006,7 @@
       return;
     }
 
+    let hitCount = 0;
     for (const [tsbCode, groupMatches] of groups) {
       const group = document.createElement("details");
       group.className = "result-group";
@@ -982,13 +1020,25 @@
       const titles = [
         ...new Set(groupMatches.map(({ record }) => displayTitle(record))),
       ];
-      const groupTitle =
+      const groupTitle = document.createElement("span");
+      groupTitle.className = "result-group-title";
+      groupTitle.textContent = titles[0].replace(/\n/g, " / ");
+      const groupType = document.createElement("span");
+      groupType.className = "result-group-tsb";
+      groupType.textContent = `TSB ${tsbCode.toUpperCase()}`;
+      const groupCount = document.createElement("span");
+      groupCount.className = "result-group-count";
+      groupCount.textContent =
         titles.length > 1
-          ? `${titles[0]} · ${titles.length} tittelpåstandar`
-          : titles[0];
-      summary.textContent =
-        `${groupTitle} (TSB ${tsbCode.toUpperCase()}) · ` +
-        countWithNoun(groupMatches.length, "oppskrift", "oppskrifter");
+          ? `${resultCountFormatter.format(groupMatches.length)} · ${titles.length} titlar`
+          : resultCountFormatter.format(groupMatches.length);
+      summary.append(groupTitle, groupType, groupCount);
+      summary.setAttribute(
+        "aria-label",
+        `${groupTitle.textContent}, TSB ${tsbCode.toUpperCase()}, ` +
+          countWithNoun(groupMatches.length, "oppskrift", "oppskrifter") +
+          (titles.length > 1 ? `, ${titles.length} tittelpåstandar` : ""),
+      );
       summary.title =
         "TSB er arkivet si historiske klassifisering, ikkje ein unik identifikator for kvar oppskrift.";
       group.append(summary);
@@ -996,60 +1046,140 @@
       const variants = document.createElement("div");
       variants.className = "result-group-variants";
       for (const { record, match } of groupMatches) {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "result";
-        const top = document.createElement("div");
-        top.className = "top";
-        const title = document.createElement("h3");
-        title.textContent = displayTitle(record);
-        const type = document.createElement("span");
-        type.className = "chip";
-        type.textContent = `TSB ${record.id.toUpperCase()}`;
-        top.append(title, type);
-        const identifier = document.createElement("div");
-        identifier.className = "muted";
-        identifier.textContent = `BIN ${record.bin} · ${groupNames[record.id[0]] ?? record.id.toUpperCase()}`;
-        const metadata = document.createElement("p");
-        metadata.className = "muted";
-        metadata.textContent = [
-          record.date !== null ? `Datering: ${record.date}` : null,
-          record.collector !== null ? `Samlar: ${record.collector}` : null,
-          record.person !== null ? `Kjeldeperson: ${record.person}` : null,
-          record.place !== null ? `Stad: ${record.place}` : null,
-        ]
-          .filter((value) => value !== null)
-          .join(" · ");
-        button.append(top, identifier, metadata);
-        const sourceListTitle = listedTitle(record);
-        if (sourceListTitle && sourceListTitle !== record.title) {
-          const titleAssertion = document.createElement("p");
-          titleAssertion.className = "muted";
-          titleAssertion.textContent =
-            `Tittel frå kjelderegister: ${sourceListTitle}` +
-            (record.title
-              ? ""
-              : " · oppskriftstittelen er ikkje fylt ut i H2-feltet");
-          button.append(titleAssertion);
-        }
-        if (match.reason) {
-          const reason = document.createElement("p");
-          reason.className = "muted";
-          reason.textContent = match.reason;
-          button.append(reason);
-        }
-        button.addEventListener("click", () => window.openRecord(record));
-        variants.append(button);
+        hitCount += 1;
+        variants.append(createHitRow(record, match, hitCount));
       }
       group.append(variants);
       resultList.append(group);
     }
   };
+
+  function createHitRow(record, match, index) {
+    const row = document.createElement("div");
+    row.className = "hit";
+    const title = displayTitle(record).replace(/\n/g, " / ");
+    const untitled = !sourceTitle(record);
+
+    const main = document.createElement("button");
+    main.type = "button";
+    main.className = "hit-main";
+    const bin = document.createElement("span");
+    bin.className = "hit-bin";
+    bin.textContent = record.bin;
+    const titleText = document.createElement("span");
+    titleText.className = untitled ? "hit-title is-untitled" : "hit-title";
+    titleText.textContent = title;
+    const summaryParts = [record.place, record.date].filter(hasText);
+    const meta = document.createElement("span");
+    meta.className = "hit-meta";
+    meta.textContent = summaryParts.join(" · ") || record.collector || "";
+    main.append(bin, titleText, meta);
+    main.setAttribute(
+      "aria-label",
+      `Opne BIN ${record.bin}: ${title}${summaryParts.length ? `, ${summaryParts.join(", ")}` : ""}`,
+    );
+    main.addEventListener("click", () => window.openRecord(record));
+
+    const more = document.createElement("div");
+    more.className = "hit-more";
+    more.id = `hit-more-${index}`;
+    more.hidden = true;
+
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "hit-toggle";
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.setAttribute("aria-controls", more.id);
+    toggle.setAttribute("aria-label", `Vis meir om BIN ${record.bin}`);
+    toggle.title = "Vis meir";
+    toggle.innerHTML =
+      '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
+    toggle.addEventListener("click", () => {
+      const open = more.hidden;
+      if (open && !more.childElementCount) fillHitDetails(more, record, match);
+      more.hidden = !open;
+      toggle.setAttribute("aria-expanded", String(open));
+      row.classList.toggle("is-open", open);
+    });
+
+    row.append(main, toggle, more);
+    return row;
+  }
+
+  // Details are built only when a row is opened, so long hit lists stay light.
+  function fillHitDetails(more, record, match) {
+    const list = document.createElement("dl");
+    const add = (term, value) => {
+      if (!hasText(value)) return;
+      const dt = document.createElement("dt");
+      dt.textContent = term;
+      const dd = document.createElement("dd");
+      dd.textContent = value;
+      list.append(dt, dd);
+    };
+    add("Datering", record.date ?? "udatert");
+    add("Samlar", record.collector);
+    add("Kjeldeperson", record.person);
+    add("Stad", record.place);
+    add("Sjanger", groupNames[record.id[0]]);
+    const sourceListTitle = listedTitle(record);
+    if (sourceListTitle && sourceListTitle !== record.title) {
+      add(
+        "Tittel i kjelderegister",
+        sourceListTitle + (record.title ? "" : " (H2-tittelen er ikkje fylt ut)"),
+      );
+    }
+    if (!sourceTitle(record)) {
+      add("Tittel", "Ingen tittel i kjelda. Første tekstline er vist i lista.");
+    }
+    add("Første linje", firstTextLine(record, 120));
+    add("Treff", match.reason);
+    more.append(list);
+  }
+  // The header search works from every view: it brings the hit list forward, starts at the
+  // top, and searches the whole archive rather than inside an earlier A–Å/period/collector browse.
+  function runHeaderSearch() {
+    const queryInput = document.getElementById("query");
+    const hasQuery = Boolean(queryInput.value.trim());
+    if (!hasQuery && searchOriginState) {
+      const origin = searchOriginState;
+      searchOriginState = null;
+      lastHeaderQuery = "";
+      restoreViewState(origin);
+      return;
+    }
+    if (hasQuery && !searchOriginState && (currentPane !== "home" || !lastHeaderQuery.trim())) {
+      searchOriginState = { ...captureViewState(), query: lastHeaderQuery };
+    }
+    lastHeaderQuery = queryInput.value;
+    if (
+      hasQuery &&
+      (browseLetter || browsePeriod || browseCentury || browseTitle || browseCollector || browseUncertainDates)
+    ) {
+      browseLetter = "";
+      browsePeriod = "";
+      browseCentury = "";
+      browseTitle = "";
+      browseCollector = "";
+      browseUncertainDates = false;
+      browseReturnState = null;
+    }
+    if (hasQuery && currentPane !== "home") window.show("home");
+    window.render();
+    resultList.scrollTop = 0;
+    home.scrollTop = 0;
+  }
   document.getElementById("searchForm").onsubmit = (event) => {
     event.preventDefault();
-    window.render();
+    runHeaderSearch();
   };
-  document.getElementById("query").oninput = () => window.render();
+  document.getElementById("query").oninput = () => runHeaderSearch();
+  document.getElementById("query").addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !searchOriginState) return;
+    event.preventDefault();
+    event.currentTarget.value = "";
+    runHeaderSearch();
+  });
   for (const id of ["mode", "group", "place"]) {
     document.getElementById(id).onchange = () => window.render();
   }
@@ -1196,6 +1326,8 @@
 
   function resetArchiveSearch() {
     document.getElementById("query").value = "";
+    searchOriginState = null;
+    lastHeaderQuery = "";
     groupReset();
     browseReturnState = null;
     geographyReturnState = null;
@@ -1275,7 +1407,65 @@
   );
   document.body.append(readingFullscreenExit);
 
-  function setReadingFullscreen(active) {
+  // Previous/next stay available while reading in fullscreen, and moving keeps fullscreen on.
+  const readingFullscreenNav = document.createElement("nav");
+  readingFullscreenNav.className = "reading-fullscreen-nav";
+  readingFullscreenNav.setAttribute("aria-label", "Førre og neste oppskrift");
+  document.body.append(readingFullscreenNav);
+  const readingFullscreenTargets = { previous: null, next: null };
+
+  function openRecordInFullscreen(target, direction) {
+    window.openRecord(target);
+    setReadingFullscreen(true, false);
+    document.querySelector("#detail .reading")?.scrollTo({ top: 0 });
+    readingFullscreenNav
+      .querySelector(`[data-direction="${direction}"]:not(:disabled)`)
+      ?.focus();
+  }
+
+  function updateReadingFullscreenNav(targets) {
+    readingFullscreenTargets.previous = targets.previous ?? null;
+    readingFullscreenTargets.next = targets.next ?? null;
+    readingFullscreenNav.replaceChildren();
+    for (const direction of ["previous", "next"]) {
+      const target = readingFullscreenTargets[direction];
+      const previous = direction === "previous";
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "secondary";
+      button.dataset.direction = direction;
+      button.disabled = !target;
+      button.textContent = target
+        ? previous
+          ? `← BIN ${target.bin}`
+          : `BIN ${target.bin} →`
+        : previous
+          ? "←"
+          : "→";
+      const label = target
+        ? `${previous ? "Førre" : "Neste"} oppskrift: ${recordSummary(target)}`
+        : `Ingen ${previous ? "førre" : "neste"} oppskrift i registeret`;
+      button.setAttribute("aria-label", label);
+      button.title = label;
+      if (target) {
+        button.addEventListener("click", () => openRecordInFullscreen(target, direction));
+      }
+      readingFullscreenNav.append(button);
+    }
+  }
+
+  document.addEventListener("keydown", (event) => {
+    if (!document.body.classList.contains("reading-fullscreen")) return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.target.closest?.("input, textarea, select, [contenteditable='true'], .audio-mini-player")) return;
+    const direction = event.key === "ArrowLeft" ? "previous" : event.key === "ArrowRight" ? "next" : null;
+    const target = direction && readingFullscreenTargets[direction];
+    if (!target) return;
+    event.preventDefault();
+    openRecordInFullscreen(target, direction);
+  });
+
+  function setReadingFullscreen(active, moveFocus = true) {
     const wasActive = document.body.classList.contains("reading-fullscreen");
     if (active === wasActive) return;
     document.body.classList.toggle("reading-fullscreen", active);
@@ -1283,6 +1473,7 @@
       "#detail .tabs button[data-reading-fullscreen]",
     );
     toggle?.setAttribute("aria-pressed", String(active));
+    if (!moveFocus) return;
     if (active) {
       readingFullscreenExit.focus();
     } else {
@@ -1292,6 +1483,11 @@
 
   window.show = (name) => {
     setReadingFullscreen(false);
+    // Opening a hit or moving to another part of the site makes that the new starting point.
+    if (name !== "home") {
+      searchOriginState = null;
+      lastHeaderQuery = document.getElementById("query").value;
+    }
     if (name !== "detail") audioCatalog?.pauseAll();
     if (
       name === "geography" &&
@@ -1397,7 +1593,7 @@
   entryTitle.id = "entryPointsTitle";
   entryTitle.textContent = "Arkivet for dei norske balladane";
   const entryIntro = document.createElement("p");
-  entryIntro.textContent = `${resultCountFormatter.format(records.length)} balladeoppskrifter, skrivne ned frå 1500-talet og langt inn i 1900-talet. Start med ein sjanger, ein stad, ein tittel eller ei tid.`;
+  entryIntro.textContent = `${resultCountFormatter.format(records.length)} balladeoppskrifter, skrivne ned frå 1500-talet og langt inn i 1900-talet. Start med ein sjanger, ein stad, ein tittel eller ei tid. Du kan òg høyre på tilgjengelege arkivopptak og bruke lydspelaren i bakgrunnen på mobiltelefonen.`;
   const entryGrid = document.createElement("div");
   entryGrid.className = "entry-grid";
 
@@ -1614,6 +1810,34 @@
     });
   }
 
+  function untitledDialogSpec() {
+    const list = records.filter((record) => !sourceTitle(record)).sort(sortByBin);
+    const types = [...new Set(list.map((record) => record.id))];
+    const titledTypes = types.filter((type) =>
+      records.some((record) => record.id === type && sourceTitle(record)),
+    );
+    return {
+      kind: "untitled",
+      key: "untitled",
+      title: "Oppskrifter utan tittel",
+      description:
+        `${countWithNoun(list.length, "oppskrift", "oppskrifter")} manglar tittel i alle kjeldefelt og er viste med første tekstline. ` +
+        (titledTypes.length
+          ? `TSB ${titledTypes.map((type) => type.toUpperCase()).join(", ")} har òg oppføringar med tittel.`
+          : "TSB-typane deira har ingen andre oppføringar med tittel i arkivet. Kopling til andre balladar krev fagleg vurdering."),
+      filterLabel: "Filtrer tekst eller BIN",
+      itemNouns: ["oppskrift", "oppskrifter"],
+      items: list.map((record) => ({
+        label: displayTitle(record),
+        meta: `BIN ${record.bin} · TSB ${record.id.toUpperCase()}${record.place ? ` · ${record.place}` : ""}`,
+        onSelect: () => {
+          browseDialog.close();
+          window.openRecord(record);
+        },
+      })),
+    };
+  }
+
   function collectorDialogSpec() {
     const items = [...collectorGroups.values()]
       .sort(
@@ -1670,6 +1894,25 @@
     const countText = document.createElement("small");
     countText.textContent = resultCountFormatter.format(resultCount);
     button.append(letterText, countText);
+    letterGroups.append(button);
+  }
+  // Recipes with no title in any source field would otherwise never appear in A–Å.
+  const untitledRecords = records.filter((record) => !sourceTitle(record));
+  if (untitledRecords.length) {
+    const button = makeEntryButton("", () =>
+      openBrowseDialog(untitledDialogSpec()),
+    );
+    button.classList.add("browse-tile", "browse-tile-untitled");
+    button.setAttribute("aria-haspopup", "dialog");
+    button.setAttribute(
+      "aria-label",
+      `Utan tittel: ${countWithNoun(untitledRecords.length, "oppskrift", "oppskrifter")}`,
+    );
+    const label = document.createElement("strong");
+    label.textContent = "Utan tittel";
+    const countText = document.createElement("small");
+    countText.textContent = resultCountFormatter.format(untitledRecords.length);
+    button.append(label, countText);
     letterGroups.append(button);
   }
   alphabetLinks.append(letterGroups);
@@ -1819,6 +2062,7 @@
     if (kind === "period") return periodDialogSpec(key);
     if (kind === "uncertain") return uncertainDateDialogSpec();
     if (kind === "collector") return collectorDialogSpec();
+    if (kind === "untitled") return untitledDialogSpec();
     if (kind === "centuryTitles") {
       const century = dateCenturies.find((item) => item.start === key);
       return century
@@ -1976,27 +2220,50 @@
     );
     if (!match) return;
     const type = `${match[1].toUpperCase()}${Number(match[2]).toString().padStart(3, "0")}${match[3].toUpperCase()}`;
+    // TSB numbers can carry a letter (D061 and D061B are different types). A link to one of
+    // them also lists the others with the same number, clearly labelled, so a register entry
+    // with a missing or extra letter still leads to the right text without silently guessing.
+    const typeBase = type.slice(0, 4);
     const typeRecords = records
       .filter((record) => record.id.toUpperCase() === type)
       .sort(sortByBin);
-    if (!typeRecords.length) return;
+    const relatedRecords = records
+      .filter((record) => {
+        const id = record.id.toUpperCase();
+        return id !== type && id.slice(0, 4) === typeBase && /^[A-F]\d{3}[A-Z]?$/.test(id);
+      })
+      .sort((left, right) => left.id.localeCompare(right.id) || sortByBin(left, right));
+    const relatedTypes = [...new Set(relatedRecords.map((record) => record.id.toUpperCase()))];
+    const toItem = (record, related) => ({
+      label: displayTitle(record).replace(/\n/g, " / "),
+      meta: `BIN ${record.bin} · TSB ${record.id.toUpperCase()}${related ? " · anna type med same nummer" : ""}`,
+      onSelect: () => {
+        browseDialog.close();
+        window.openRecord(record);
+      },
+    });
+    const descriptionParts = [
+      typeRecords.length
+        ? "Vel ei oppskrift for å lese kjeldeteksten."
+        : `Arkivet har ingen oppskrifter registrerte som TSB ${type}.`,
+    ];
+    if (relatedTypes.length) {
+      descriptionParts.push(
+        `Same nummer med anna bokstav: TSB ${relatedTypes.join(", ")}. Desse står nedst.`,
+      );
+    }
 
     openBrowseDialog({
       kind: "balladType",
       key: type,
       title: `Oppskrifter med TSB ${type}`,
-      description:
-        `TSB ${type} viser ein balladetype, ikkje ei bestemt oppskrift. Vel ei BIN-oppskrift for å lese kjeldeteksten.`,
+      description: descriptionParts.join(" "),
       filterLabel: "Filtrer titlar eller BIN",
       itemNouns: ["oppskrift", "oppskrifter"],
-      items: typeRecords.map((record) => ({
-        label: displayTitle(record).replace(/\n/g, " / "),
-        meta: `BIN ${record.bin} · TSB ${record.id.toUpperCase()}`,
-        onSelect: () => {
-          browseDialog.close();
-          window.openRecord(record);
-        },
-      })),
+      items: [
+        ...typeRecords.map((record) => toItem(record, false)),
+        ...relatedRecords.map((record) => toItem(record, true)),
+      ],
     });
   };
 
@@ -2135,14 +2402,21 @@
       style: "percent",
       maximumFractionDigits: 1,
     }).format(count / uniqueRecordBins.size);
-  const coverageText =
+  const coverageSummary =
     `${resultCountFormatter.format(mappedRecordBins.size)} av ` +
     `${resultCountFormatter.format(uniqueRecordBins.size)} oppskrifter ` +
-    `(${mapCoveragePercent(mappedRecordBins.size)}) har fått ein stad på kartet. ` +
+    `(${mapCoveragePercent(mappedRecordBins.size)}) er plasserte på kartet.`;
+  const coverageCaveat =
     "Koplingane er gjort automatisk og er enno ikkje kontrollerte, så bruk kartet varsamt – det manglar framleis mykje. " +
     `${resultCountFormatter.format(uncertainAreaRecordCount)} av koplingane byggjer på usikre kjeldeformer (spørsmålsteikn, «truleg», «eller») og er merkte som usikre.`;
-  homeGeographyCoverage.textContent = coverageText;
-  geographyCoverage.textContent = coverageText;
+  for (const target of [homeGeographyCoverage, geographyCoverage]) {
+    target.replaceChildren(`${coverageSummary} `);
+    if (typeof window.createCaveat === "function") {
+      target.append(window.createCaveat(coverageCaveat, "Om kartkoplingane"));
+    } else {
+      target.append(coverageCaveat);
+    }
+  }
   const recordList = geography.querySelector("#placeRecords");
   const rawPlaceInput = geography.querySelector("#rawPlace");
   const precisionSelect = geography.querySelector("#placePrecision");
@@ -3550,7 +3824,8 @@
     const reading = document.createElement("article");
     reading.className = "panel reading";
     const readingTitle = document.createElement("h2");
-    readingTitle.textContent = "Balladetekst";
+    readingTitle.className = "reading-title";
+    readingTitle.textContent = displayTitle(record);
     reading.append(readingTitle);
     if (record.intro) {
       const introduction = document.createElement("p");
@@ -3663,6 +3938,7 @@
       navigationHint.textContent =
         "Same TSB først, deretter næraste TSB-type i registeret.";
       const targets = recordNavigationTargets(record);
+      updateReadingFullscreenNav(targets);
       for (const [direction, target] of [
         ["previous", targets.previous],
         ["next", targets.next],
@@ -3808,10 +4084,16 @@
         samlaLink.target = "_blank";
         samlaLink.rel = "noopener noreferrer";
         samlaLink.textContent = `Opne SAMLA-søket på ${typeCode}`;
-        const samlaNote = document.createElement("p");
-        samlaNote.textContent =
+        const samlaCaveatText =
           "Søket viser materiale registrert med same balladetype. Det stadfestar ikkje at eit dokument inneheld denne oppskrifta.";
-        samlaDetails.append(samlaSummary, samlaLink, samlaNote);
+        const samlaLine = document.createElement("p");
+        samlaLine.append(samlaLink, " ");
+        if (typeof window.createCaveat === "function") {
+          samlaLine.append(window.createCaveat(samlaCaveatText, "Om SAMLA-søket"));
+        } else {
+          samlaLine.append(samlaCaveatText);
+        }
+        samlaDetails.append(samlaSummary, samlaLine);
         side.append(sourceDetails, samlaDetails);
       } else {
         side.append(sourceDetails);

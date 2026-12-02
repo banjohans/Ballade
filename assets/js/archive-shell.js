@@ -150,4 +150,83 @@
   }
 
   window.initializeArchiveShell = initializeArchiveShell;
+
+  /**
+   * A quiet warning symbol for caveats that recur on many pages. The full text opens as a small
+   * popup, and is always available to screen readers through aria-describedby.
+   * The popup lives on <body> so transformed or scrolling containers cannot clip or offset it.
+   */
+  let caveatCount = 0;
+  let openCaveat = null;
+
+  function closeOpenCaveat(restoreFocus = false) {
+    if (!openCaveat) return;
+    const { button, popup } = openCaveat;
+    popup.hidden = true;
+    button.setAttribute('aria-expanded', 'false');
+    openCaveat = null;
+    if (restoreFocus) button.focus();
+  }
+
+  function placePopup(button, popup) {
+    const rect = button.getBoundingClientRect();
+    const margin = 8;
+    popup.style.maxWidth = `${Math.min(340, window.innerWidth - margin * 2)}px`;
+    const width = popup.offsetWidth;
+    const height = popup.offsetHeight;
+    const left = Math.max(margin, Math.min(rect.left - 12, window.innerWidth - width - margin));
+    const below = rect.bottom + 6;
+    const top = below + height > window.innerHeight - margin ? Math.max(margin, rect.top - height - 6) : below;
+    popup.style.left = `${Math.round(left)}px`;
+    popup.style.top = `${Math.round(top)}px`;
+  }
+
+  window.createCaveat = (text, label = 'Merknad') => {
+    caveatCount += 1;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'caveat-button';
+    button.title = label;
+    button.setAttribute('aria-label', label);
+    button.setAttribute('aria-expanded', 'false');
+    button.innerHTML =
+      '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.2M12 16.9v.2"/></svg>';
+
+    const popup = document.createElement('div');
+    popup.id = `caveat-${caveatCount}`;
+    popup.className = 'caveat-popup';
+    popup.setAttribute('role', 'note');
+    popup.hidden = true;
+    popup.textContent = text;
+    document.body.append(popup);
+    button.setAttribute('aria-describedby', popup.id);
+    button.setAttribute('aria-controls', popup.id);
+
+    button.addEventListener('click', (event) => {
+      event.stopPropagation();
+      event.preventDefault();
+      const wasOpen = openCaveat?.button === button;
+      closeOpenCaveat();
+      if (wasOpen) return;
+      popup.hidden = false;
+      placePopup(button, popup);
+      button.setAttribute('aria-expanded', 'true');
+      openCaveat = { button, popup };
+    });
+    return button;
+  };
+
+  document.addEventListener('click', (event) => {
+    if (openCaveat && !openCaveat.popup.contains(event.target)) closeOpenCaveat();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && openCaveat) closeOpenCaveat(true);
+  });
+  const followOpenCaveat = () => {
+    if (!openCaveat) return;
+    if (!openCaveat.button.isConnected || !openCaveat.button.getClientRects().length) closeOpenCaveat();
+    else placePopup(openCaveat.button, openCaveat.popup);
+  };
+  window.addEventListener('resize', followOpenCaveat);
+  document.addEventListener('scroll', followOpenCaveat, true);
 })();

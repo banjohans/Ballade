@@ -43,6 +43,15 @@
     check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
     grip: '<g fill="currentColor" stroke="none"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></g>',
     back: '<path d="m15 18-6-6 6-6"/>',
+    queue: '<path d="M4 6h12M4 11h12M4 16h7"/><path d="M15 15.5v4l3.5-2z" fill="currentColor"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.4"/>',
+    book: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v15H5.5A1.5 1.5 0 0 0 4 20.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v15h5.5a1.5 1.5 0 0 1 1.5 1.5z"/>',
+    trash: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/>',
+    speed: '<path d="M4.5 16a8 8 0 1 1 15 0"/><path d="m12 15 4-5"/><circle cx="12" cy="15.5" r="1.2" fill="currentColor"/>',
+    person: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>',
+    pin: '<path d="M12 21s-6.5-6.2-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 14.8 12 21 12 21z"/><circle cx="12" cy="9.8" r="2.3"/>',
+    tag: '<path d="M3.5 12.5V4.5h8l9 9-8 8z"/><circle cx="8" cy="9" r="1.4"/>',
+    layers: '<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>',
   };
 
   function normalizeTsb(value) {
@@ -124,6 +133,7 @@
     link.href = url;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
+    link.title = `${label} (opnar i ny fane)`;
     return link;
   }
 
@@ -155,6 +165,11 @@
     if (iconName) button.append(icon(iconName));
     button.append(element("span", label));
     return button;
+  }
+
+  function caveat(text, label) {
+    if (typeof window.createCaveat === "function") return window.createCaveat(text, label);
+    return element("span", text, "audio-note");
   }
 
   function playingBars() {
@@ -215,6 +230,10 @@
 
     get summary() {
       return [this.singer, this.place, `TSB ${this.tsb}`].filter(Boolean).join(" · ");
+    }
+
+    get byline() {
+      return [this.singer, this.place].filter(Boolean).join(" · ") || "Utøvar ikkje oppgjeven";
     }
 
     matches(words) {
@@ -634,8 +653,9 @@
 
       this.libraryButton = element("button", undefined, "amp-icon-button amp-library-button");
       this.libraryButton.type = "button";
-      this.libraryButton.append(icon("library"), element("span", "Bibliotek", "amp-library-label"));
+      this.libraryButton.append(icon("library"));
       this.libraryButton.setAttribute("aria-label", "Opne bibliotek og speleliste");
+      this.libraryButton.title = "Bibliotek og speleliste";
       this.libraryButton.setAttribute("aria-expanded", "false");
       this.libraryButton.setAttribute("aria-controls", this.panel.id);
       this.libraryButton.addEventListener("click", () =>
@@ -686,7 +706,7 @@
       this.launcher.type = "button";
       this.launcher.hidden = true;
       this.launcher.setAttribute("aria-label", "Opne lydspelaren");
-      this.launcherText = element("span", "Lydspelar", "amp-launcher-text");
+      this.launcherText = element("span", "Opne lydspelaren", "visually-hidden");
       this.launcher.append(icon("play"), this.launcherText, icon("chevron"));
       this.launcher.addEventListener("click", () => {
         this.show();
@@ -751,11 +771,12 @@
       volume.append(this.muteButton, this.volumeRange);
 
       this.queueLabel = element("p", "", "amp-queue-label");
+      const playback = element("div", undefined, "amp-extra-row");
+      playback.append(this.shuffleButton, this.repeatButton, volume, this.queueLabel);
 
-      const practice = element("div", undefined, "amp-practice");
+      const practice = element("div", undefined, "amp-extra-row amp-practice");
       practice.setAttribute("role", "group");
       practice.setAttribute("aria-label", "Øving");
-      practice.append(element("span", "Øving", "amp-practice-title"));
       this.loopAButton = element("button", "A", "amp-loop-point");
       this.loopAButton.type = "button";
       this.loopAButton.addEventListener("click", () => this.setLoopPoint("a"));
@@ -766,7 +787,8 @@
       this.loopClearButton.addEventListener("click", () => this.clearLoop(true));
       this.loopLabel = element("span", "", "amp-loop-label");
       const rateLabel = element("label", undefined, "amp-rate");
-      rateLabel.append(element("span", "Fart"));
+      rateLabel.title = "Avspelingsfart";
+      rateLabel.append(icon("speed"));
       this.rateSelect = element("select");
       this.rateSelect.setAttribute("aria-label", "Avspelingsfart");
       for (const rate of PLAYBACK_RATES) {
@@ -785,7 +807,7 @@
         rateLabel,
       );
 
-      extra.append(this.shuffleButton, this.repeatButton, volume, this.queueLabel, practice);
+      extra.append(playback, practice);
       return extra;
     }
 
@@ -801,12 +823,21 @@
       tabs.setAttribute("role", "tablist");
       tabs.setAttribute("aria-label", "Lydspelaren");
       this.tabButtons = {};
-      for (const [key, label] of [
-        ["library", "Bibliotek"],
-        ["playlist", "Mi speleliste"],
-        ["about", "Om opptaket"],
+      this.tabLabels = {};
+      for (const [key, label, iconName] of [
+        ["library", "Bibliotek", "library"],
+        ["playlist", "Speleliste", "queue"],
+        ["about", "Om opptaket", "info"],
       ]) {
-        const tab = element("button", label, "amp-tab");
+        const tab = element("button", undefined, "amp-tab");
+        tab.append(icon(iconName), element("span", label, "amp-tab-label"));
+        if (key === "playlist") {
+          this.playlistCount = element("span", "0", "amp-count");
+          tab.append(this.playlistCount);
+        }
+        tab.setAttribute("aria-label", label);
+        tab.title = label;
+        this.tabLabels[key] = label;
         tab.type = "button";
         tab.dataset.tab = key;
         tab.setAttribute("role", "tab");
@@ -844,6 +875,13 @@
       if (!this.status) return;
       this.status.textContent = message ?? "";
       this.status.classList.toggle("is-error", Boolean(isError));
+      // Confirmations fade out so the player keeps its compact height; errors stay until replaced.
+      window.clearTimeout(this.statusTimer);
+      if (message && !isError) {
+        this.statusTimer = window.setTimeout(() => {
+          if (this.status.textContent === message) this.status.textContent = "";
+        }, 3500);
+      }
     }
 
     show() {
@@ -896,7 +934,10 @@
       this.root.hidden = true;
       this.launcher.hidden = false;
       const recording = this.current;
-      this.launcherText.textContent = recording ? `Lydspelar · ${recording.title}` : "Lydspelar";
+      const launcherLabel = recording ? `Opne lydspelaren (${recording.title})` : "Opne lydspelaren";
+      this.launcherText.textContent = launcherLabel;
+      this.launcher.setAttribute("aria-label", launcherLabel);
+      this.launcher.title = launcherLabel;
       this.updateReservedSpace();
       this.launcher.focus({ preventScroll: true });
     }
@@ -1181,16 +1222,16 @@
       this.nextButton.disabled = !hasQueue;
       this.seek.disabled = !recording;
 
-      this.kicker.textContent = this.queue.label ? `Frå ${this.queue.label}` : "Lydspelar";
+      this.kicker.textContent = recording ? `TSB ${recording.tsb}` : "Lydspelar";
       if (recording) {
         this.titleText.textContent = recording.title;
-        this.subtitleText.textContent = recording.summary;
+        this.subtitleText.textContent = recording.byline;
         this.nowButton.setAttribute("aria-label", `Om opptaket: ${recording.title}, ${recording.summary}`);
       } else {
         this.titleText.textContent = this.queue.currentId
           ? "Opptaket finst ikkje lenger i registeret"
           : "Ingen opptak valt";
-        this.subtitleText.textContent = "Trykk på spel for tilfeldige ballader frå heile registeret";
+        this.subtitleText.textContent = "Trykk ▶ for tilfeldige ballader";
         this.nowButton.setAttribute("aria-label", "Om opptaket");
       }
 
@@ -1213,7 +1254,14 @@
       this.queueLabel.textContent = hasQueue
         ? `${this.queue.label} · ${Math.max(this.queue.position, 0) + 1} av ${this.queue.size}${this.queue.shuffle ? " · tilfeldig" : ""}`
         : "Ingen kø er vald enno.";
-      this.tabButtons.playlist.textContent = `Mi speleliste (${this.playlist.ids.length})`;
+      this.updatePlaylistCount();
+    }
+
+    updatePlaylistCount() {
+      const count = this.playlist.ids.length;
+      this.playlistCount.textContent = String(count);
+      this.playlistCount.hidden = count === 0;
+      this.tabButtons.playlist.setAttribute("aria-label", `Speleliste, ${count} opptak`);
     }
 
     renderProgress() {
@@ -1298,12 +1346,12 @@
       this.loopBButton.title = this.loopBButton.getAttribute("aria-label");
       this.loopClearButton.disabled = a === null && b === null;
       this.loopLabel.textContent = this.loop.isComplete
-        ? `Loop ${formatPreciseTime(a)}–${formatPreciseTime(b)}`
+        ? `${formatPreciseTime(a)}–${formatPreciseTime(b)}`
         : a !== null
-          ? `A ${formatPreciseTime(a)} · set B`
+          ? `A ${formatPreciseTime(a)} → B`
           : b !== null
-            ? `B ${formatPreciseTime(b)} · set A`
-            : "Set A og B for å loope eit parti";
+            ? `A → B ${formatPreciseTime(b)}`
+            : "A–B-loop";
       this.root.classList.toggle("is-looping", this.loop.isComplete);
       const show = duration > 0 && (a !== null || b !== null);
       this.loopRegion.hidden = !show;
@@ -1334,7 +1382,7 @@
         tab.setAttribute("aria-selected", String(key === this.view.tab));
         tab.tabIndex = key === this.view.tab ? 0 : -1;
       }
-      this.tabButtons.playlist.textContent = `Mi speleliste (${this.playlist.ids.length})`;
+      this.updatePlaylistCount();
       if (this.panel.hidden) return;
 
       if (this.view.tab === "about") {
@@ -1380,7 +1428,7 @@
       const search = element("input", undefined, "amp-search");
       search.type = "search";
       search.autocomplete = "off";
-      search.placeholder = "Søk etter ballade, utøvar, stad, sjanger eller TSB";
+      search.placeholder = "Søk: ballade, utøvar, stad, TSB";
       search.value = this.view.query;
       search.addEventListener("input", () => {
         this.view.query = search.value;
@@ -1426,7 +1474,7 @@
         content.push(
           this.sectionHead(
             category.pluralLabel,
-            `${groups.length} ${groups.length === 1 ? "gruppe" : "grupper"} · vel éi for å sjå opptaka, eller spel alt direkte`,
+            `${groups.length} ${groups.length === 1 ? "gruppe" : "grupper"}`,
           ),
         );
         if (!groups.length) {
@@ -1475,7 +1523,7 @@
           this.recordings.filter((recording) => category.valueOf(recording) === this.view.group),
         );
         heading = `${category.label}: ${label}`;
-        const back = pillButton(`Alle ${category.pluralLabel.toLocaleLowerCase("nn")}`, "back", "amp-back");
+        const back = pillButton(category.pluralLabel, "back", "amp-back");
         back.addEventListener("click", () => {
           this.view.group = null;
           this.renderLibraryResults();
@@ -1484,20 +1532,20 @@
       }
       const ids = list.map((recording) => recording.id);
       const actions = [];
-      const playAll = pillButton(`Spel alle (${ids.length})`, "play", "is-primary");
+      const playAll = iconButton("play", `Spel alle ${ids.length}`, "amp-round is-primary");
       playAll.disabled = !ids.length;
       playAll.addEventListener("click", () => this.startQueue("library", heading, ids));
-      const shuffleAll = pillButton("Bland", "shuffle");
+      const shuffleAll = iconButton("shuffle", "Spel i tilfeldig rekkjefølgje", "amp-round");
       shuffleAll.disabled = !ids.length;
       shuffleAll.addEventListener("click", () => this.shufflePlay("library", heading, ids));
-      const addAll = pillButton("Legg alle i spelelista", "plus");
+      const addAll = iconButton("plus", "Legg alle i spelelista", "amp-round");
       addAll.disabled = !ids.some((id) => !this.playlist.has(id));
       addAll.addEventListener("click", () => this.playlist.add(ids));
       actions.push(playAll, shuffleAll, addAll);
       content.push(
         this.sectionHead(
           heading,
-          `${ids.length} opptak · trykk for å spele vidare herifrå, eller dra eit opptak til «Mi speleliste»`,
+          `${ids.length} opptak`,
           actions,
         ),
       );
@@ -1516,7 +1564,8 @@
     sectionHead(title, description, actions = []) {
       const head = element("div", undefined, "amp-section-head");
       const text = element("div", undefined, "amp-section-title");
-      text.append(element("h3", title), element("p", description));
+      text.append(element("h3", title));
+      if (description) text.append(element("p", description));
       head.append(text);
       if (actions.length) {
         const group = element("div", undefined, "amp-section-actions");
@@ -1535,8 +1584,8 @@
       const active = recording.id === this.queue.currentId;
       index.append(active && this.isPlaying ? playingBars() : document.createTextNode(String(number)));
       const text = element("span", undefined, "amp-track-text");
-      text.append(element("strong", recording.title), element("small", recording.summary));
-      main.append(index, text);
+      text.append(element("strong", recording.title), element("small", recording.byline));
+      main.append(index, text, element("span", recording.tsb, "amp-track-tsb"));
       main.addEventListener("click", onPlay);
       return main;
     }
@@ -1570,17 +1619,17 @@
     renderPlaylist() {
       const frame = element("div", undefined, "amp-playlist-view");
       const ids = this.playlist.ids;
-      const playAll = pillButton("Spel lista", "play", "is-primary");
+      const playAll = iconButton("play", "Spel spelelista", "amp-round is-primary");
       playAll.disabled = !ids.length;
       playAll.addEventListener("click", () =>
         this.startQueue("playlist", "Mi speleliste", this.playlist.ids),
       );
-      const shuffleAll = pillButton("Bland", "shuffle");
+      const shuffleAll = iconButton("shuffle", "Spel spelelista i tilfeldig rekkjefølgje", "amp-round");
       shuffleAll.disabled = !ids.length;
       shuffleAll.addEventListener("click", () =>
         this.shufflePlay("playlist", "Mi speleliste", this.playlist.ids),
       );
-      const clear = pillButton("Tøm lista", "close");
+      const clear = iconButton("trash", "Tøm spelelista", "amp-round");
       clear.disabled = !ids.length;
       clear.addEventListener("click", () => {
         if (window.confirm("Vil du tømme spelelista? Ho er berre lagra i denne nettlesaren.")) {
@@ -1590,7 +1639,7 @@
       frame.append(
         this.sectionHead(
           "Mi speleliste",
-          "Dra opptak hit frå biblioteket eller bruk +. Dra i handtaket, eller bruk piltastane på det, for å endre rekkjefølgja. Lista vert berre lagra i denne nettlesaren.",
+          ids.length ? `${ids.length} opptak · lagra i denne nettlesaren` : "Lagra i denne nettlesaren",
           [playAll, shuffleAll, clear],
         ),
       );
@@ -1602,7 +1651,7 @@
       if (!ids.length) {
         const empty = element(
           "li",
-          "Spelelista er tom. Dra opptak hit frå biblioteket, eller trykk + ved eit opptak.",
+          "Trykk + ved eit opptak i biblioteket, eller dra det hit.",
           "amp-empty",
         );
         list.append(empty);
@@ -1644,18 +1693,6 @@
       const remove = iconButton("close", `Fjern ${title} frå spelelista`, "amp-track-remove");
       remove.addEventListener("click", () => this.playlist.remove(id));
       row.append(grip, main, remove);
-
-      if (recording) {
-        const references = element("div", undefined, "amp-track-refs");
-        references.append(this.catalog.createTypeButton(recording, `Oppskrifter for TSB ${recording.tsb}`, "amp-ref"));
-        if (recording.sourcePage) {
-          references.append(externalLink(recording.sourceName || "Kjeldeside", recording.sourcePage));
-        }
-        if (recording.sourceUrl) {
-          references.append(externalLink("Originalopptaket", recording.sourceUrl));
-        }
-        row.append(references);
-      }
       return row;
     }
 
@@ -1751,63 +1788,56 @@
         );
         return about;
       }
-      about.append(element("p", this.queue.label ? `Spelar frå ${this.queue.label}` : "Spelar no", "amp-kicker"));
-      about.append(element("h3", recording.title));
-      const facts = element("dl");
-      const fact = (term, value) => {
-        if (!value) return;
-        facts.append(element("dt", term), element("dd", value));
-      };
-      fact("Utøvar", recording.singer || "Ikkje oppgjeven i lydregisteret");
-      fact("Stad", recording.place || "Ikkje oppgjeven i lydregisteret");
-      fact("Balladetype", `TSB ${recording.tsb} · ${recording.genreName}`);
-      if (recording.sourceTsb && recording.sourceTsb !== recording.tsb) {
-        fact("TSB i kjelda", recording.sourceTsb);
-      }
-      fact("Arkiv", recording.sourceName || "Ikkje oppgjeve i lydregisteret");
-      if (recording.reviewed !== null) {
-        fact("Gjennomgått", recording.reviewed ? "Ja, i lydregisteret" : "Nei, ikkje merkt som gjennomgått");
-      }
-      about.append(facts);
-      about.append(
-        element(
-          "p",
-          "Opptaket er kopla til balladetypen gjennom TSB-kode, ikkje til ei stadfesta einskildoppskrift eller BIN.",
-          "audio-disclaimer",
+      const kicker = element("p", `TSB ${recording.tsb} · ${recording.genreName} `, "amp-kicker");
+      kicker.append(
+        caveat(
+          "Opptaket er kopla til balladetypen gjennom TSB-kode i lydregisteret, ikkje til ei stadfesta oppskrift eller BIN. Lista over oppskrifter viser også typar med same nummer og anna bokstav.",
+          "Om TSB-koplinga",
         ),
       );
-      if (recording.note) about.append(element("p", recording.note, "audio-note"));
+      about.append(kicker);
+      about.append(element("h3", recording.title));
+      about.append(element("p", recording.byline, "amp-about-byline"));
+      if (recording.sourceTsb && recording.sourceTsb !== recording.tsb) {
+        about.append(element("p", `TSB i kjelda: ${recording.sourceTsb}`, "amp-about-meta"));
+      }
+      const source = element("p", undefined, "amp-about-meta");
+      const sourceName = recording.sourceName || "Arkiv ikkje oppgjeve";
+      source.append(recording.sourcePage ? externalLink(sourceName, recording.sourcePage) : sourceName);
+      if (recording.reviewed !== null) {
+        source.append(` · ${recording.reviewed ? "gjennomgått" : "ikkje gjennomgått"}`);
+      }
+      about.append(source);
+      if (recording.note) about.append(element("p", recording.note, "amp-about-note"));
 
-      const links = element("div", undefined, "amp-links");
-      links.append(this.catalog.createTypeButton(recording, `Sjå oppskrifter for TSB ${recording.tsb}`, "amp-pill is-primary"));
-      if (recording.sourcePage) {
-        links.append(externalLink(recording.sourceName || "Kjeldeside", recording.sourcePage, "amp-pill"));
-      }
-      if (recording.sourceUrl) {
-        links.append(externalLink("Originalopptaket", recording.sourceUrl, "amp-pill"));
-      }
+      const actions = element("div", undefined, "amp-about-actions");
+      const recipes = this.catalog.createTypeButton(recording, "Oppskrifter", "amp-pill is-primary");
+      recipes.prepend(icon("book"));
       const added = this.playlist.has(recording.id);
-      const add = pillButton(added ? "Ligg i spelelista" : "Legg i spelelista", added ? "check" : "plus");
+      const add = pillButton(added ? "I spelelista" : "Speleliste", added ? "check" : "plus");
+      add.setAttribute("aria-label", added ? "Ligg i spelelista" : "Legg i spelelista");
       add.disabled = added;
       add.addEventListener("click", () => this.playlist.add([recording.id]));
-      links.append(add);
-      about.append(links);
+      actions.append(recipes, add);
+      about.append(actions);
 
       const related = [
-        ["Fleire med same utøvar", "performer", recording.singer],
-        ["Fleire frå same stad", "place", recording.place],
-        ["Same balladetype", "type", recording.tsb],
-        ["Same sjanger", "genre", recording.genre],
+        ["Same utøvar", "performer", recording.singer, "person"],
+        ["Same stad", "place", recording.place, "pin"],
+        ["Same TSB", "type", recording.tsb, "tag"],
+        ["Same sjanger", "genre", recording.genre, "layers"],
       ].filter(([, , value]) => value);
       if (related.length) {
-        const more = element("div", undefined, "amp-links");
-        for (const [label, key, value] of related) {
+        const more = element("div", undefined, "amp-related");
+        for (const [label, key, value, iconName] of related) {
           const category = CATEGORY_BY_KEY.get(key);
           const ids = this.recordings
             .filter((item) => category.valueOf(item) === value)
             .map((item) => item.id);
           if (ids.length < 2) continue;
-          const button = pillButton(`${label} (${ids.length})`, "play");
+          const button = pillButton(label, iconName, "amp-related-button");
+          button.append(element("span", String(ids.length), "amp-count"));
+          button.setAttribute("aria-label", `Spel ${ids.length} opptak: ${label.toLocaleLowerCase("nn")}`);
           button.addEventListener("click", () =>
             this.startQueue(
               "library",
@@ -2012,16 +2042,17 @@
       if (!type) return null;
 
       const details = element("details", undefined, "record-information audio-type-section");
-      const summary = element("summary", "Lydopptak for same balladetype");
-      const explanation = element(
-        "p",
-        `Opptaka er kopla til TSB ${type}. Det dokumenterer ikkje at eit opptak høyrer til denne konkrete oppskrifta eller BIN.`,
-        "audio-disclaimer",
+      const summary = element("summary", "Lydopptak for same balladetype ");
+      summary.append(
+        caveat(
+          `Opptaka er kopla til TSB ${type}. Det dokumenterer ikkje at eit opptak høyrer til denne konkrete oppskrifta eller BIN.`,
+          "Om lydkoplinga",
+        ),
       );
       const status = element("p", "Opna lista for å hente lydregisteret.", "audio-status");
       status.setAttribute("role", "status");
       const content = element("div", undefined, "audio-type-results");
-      details.append(summary, explanation, status, content);
+      details.append(summary, status, content);
 
       let loaded = false;
       const load = async (retry = false) => {
@@ -2037,25 +2068,41 @@
             return;
           }
           const recordings = this.recordingsForType(type);
-          if (!recordings.length) {
+          // Same number with another letter (e.g. D061 / D061B) is a different TSB type, but
+          // registers sometimes differ on the letter, so these are shown separately and labelled.
+          const related = this.catalog.recordings.filter(
+            (recording) => recording.tsb !== type && recording.tsb.slice(0, 4) === type.slice(0, 4),
+          );
+          if (!recordings.length && !related.length) {
             status.textContent = `Lydregisteret har ingen registrerte opptak for TSB ${type}.`;
             loaded = true;
             return;
           }
-          const playAll = element(
-            "button",
-            recordings.length === 1 ? "Spel opptaket i lydspelaren" : `Spel alle ${recordings.length} i lydspelaren`,
-            "secondary audio-play-type",
-          );
-          playAll.type = "button";
-          playAll.addEventListener("click", () => {
-            this.pausePlayers(details);
-            this.playType(type);
-          });
-          const list = element("ul", undefined, "audio-recording-list");
-          recordings.forEach((recording) => list.append(this.createRecordingItem(recording)));
-          content.append(playAll, list);
-          status.textContent = `${recordings.length} opptak i lydregisteret for TSB ${type}.`;
+          if (recordings.length) {
+            const playAll = element(
+              "button",
+              recordings.length === 1 ? "Spel opptaket i lydspelaren" : `Spel alle ${recordings.length} i lydspelaren`,
+              "secondary audio-play-type",
+            );
+            playAll.type = "button";
+            playAll.addEventListener("click", () => {
+              this.pausePlayers(details);
+              this.playType(type);
+            });
+            const list = element("ul", undefined, "audio-recording-list");
+            recordings.forEach((recording) => list.append(this.createRecordingItem(recording)));
+            content.append(playAll, list);
+          }
+          if (related.length) {
+            const relatedTypes = [...new Set(related.map((recording) => recording.tsb))].join(", ");
+            content.append(element("h4", `Same nummer, anna bokstav: TSB ${relatedTypes}`, "audio-related-heading"));
+            const list = element("ul", undefined, "audio-recording-list");
+            related.forEach((recording) => list.append(this.createRecordingItem(recording)));
+            content.append(list);
+          }
+          status.textContent = recordings.length
+            ? `${recordings.length} opptak i lydregisteret for TSB ${type}.`
+            : `Ingen opptak for TSB ${type}, men ${related.length} med same nummer og anna bokstav.`;
           loaded = true;
         } catch (error) {
           console.error("Kunne ikkje hente lydregisteret.", error);
