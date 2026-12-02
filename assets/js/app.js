@@ -10,11 +10,22 @@
       notice.textContent = message;
       notice.setAttribute("role", "alert");
     }
+    document.body.classList.remove("archive-loading");
+    document.getElementById("archiveLoading")?.remove();
     document.getElementById("home")?.replaceChildren();
     throw new Error(message);
   }
   const records = archiveDataset.records;
+  const audioCatalog = window.balladearkivAudio;
   const areaIndex = window.archiveAreaIndex ?? { areas: {}, placeAreas: {} };
+  const groupNames = {
+    a: "Naturmytiske balladar",
+    b: "Legendeviser",
+    c: "Historiske balladar",
+    d: "Riddarballadar",
+    e: "Kjempe- og trollballadar",
+    f: "Skjemteviser",
+  };
   const areaByKey = new Map(
     Object.values(areaIndex.areas ?? {}).map((area) => [
       area.key,
@@ -70,6 +81,17 @@
   const sortByBin = (left, right) =>
     left.bin.localeCompare(right.bin, "nn-NO", { numeric: true });
   window.initializeArchiveShell();
+  const audioMenu = document.querySelector(".navigation-dialog nav");
+  if (audioCatalog && audioMenu) {
+    const audioMenuButton = document.createElement("button");
+    audioMenuButton.type = "button";
+    audioMenuButton.textContent = "Lydspelar og opptak";
+    audioMenuButton.addEventListener("click", () => {
+      audioMenuButton.closest("dialog")?.close();
+      audioCatalog.openPlayer();
+    });
+    audioMenu.append(audioMenuButton);
+  }
   document.title = "Balladearkivet · 2026";
   const home = document.getElementById("home");
   const hero = home.querySelector(".hero");
@@ -1270,6 +1292,7 @@
 
   window.show = (name) => {
     setReadingFullscreen(false);
+    if (name !== "detail") audioCatalog?.pauseAll();
     if (
       name === "geography" &&
       currentPane !== "geography" &&
@@ -1782,6 +1805,8 @@
   allCollectorsButton.setAttribute("aria-haspopup", "dialog");
   collectorLinks.append(allCollectorsButton);
 
+  audioCatalog?.showPlayer();
+
   const browseDialog = document.createElement("dialog");
   browseDialog.className = "browse-dialog";
   document.body.append(browseDialog);
@@ -1900,11 +1925,15 @@
           meta.textContent = item.meta;
           button.append(meta);
         }
-        button.addEventListener("click", () =>
-          item.dialog
-            ? openBrowseDialog(periodDialogSpec(item.dialog))
-            : choose(item.criteria),
-        );
+        button.addEventListener("click", () => {
+          if (typeof item.onSelect === "function") {
+            item.onSelect();
+          } else if (item.dialog) {
+            openBrowseDialog(periodDialogSpec(item.dialog));
+          } else {
+            choose(item.criteria);
+          }
+        });
         listItem.append(button);
         rows.push(listItem);
       }
@@ -1940,6 +1969,36 @@
     list.scrollTop = 0;
     filter.focus();
   }
+
+  window.openBalladType = (tsb) => {
+    const match = /^(?:TSB\s*)?([a-f])\s*0*(\d{1,3})([a-z]?)$/i.exec(
+      String(tsb ?? ""),
+    );
+    if (!match) return;
+    const type = `${match[1].toUpperCase()}${Number(match[2]).toString().padStart(3, "0")}${match[3].toUpperCase()}`;
+    const typeRecords = records
+      .filter((record) => record.id.toUpperCase() === type)
+      .sort(sortByBin);
+    if (!typeRecords.length) return;
+
+    openBrowseDialog({
+      kind: "balladType",
+      key: type,
+      title: `Oppskrifter med TSB ${type}`,
+      description:
+        `TSB ${type} viser ein balladetype, ikkje ei bestemt oppskrift. Vel ei BIN-oppskrift for å lese kjeldeteksten.`,
+      filterLabel: "Filtrer titlar eller BIN",
+      itemNouns: ["oppskrift", "oppskrifter"],
+      items: typeRecords.map((record) => ({
+        label: displayTitle(record).replace(/\n/g, " / "),
+        meta: `BIN ${record.bin} · TSB ${record.id.toUpperCase()}`,
+        onSelect: () => {
+          browseDialog.close();
+          window.openRecord(record);
+        },
+      })),
+    });
+  };
 
   entrySection.append(entryTitle, entryIntro, entryGrid);
   hero.after(entrySection);
@@ -3115,6 +3174,66 @@
   const recordSummary = (candidate) =>
     `BIN ${candidate.bin} · ${displayTitle(candidate).replace(/\n/g, " / ")} (TSB ${candidate.id.toUpperCase()})`;
 
+  function compareTsbCodes(left, right) {
+    const leftParts = /^([a-f])(\d+)([a-z]?)$/i.exec(left);
+    const rightParts = /^([a-f])(\d+)([a-z]?)$/i.exec(right);
+    if (!leftParts || !rightParts) {
+      return left.localeCompare(right, "nn-NO", { numeric: true });
+    }
+    return (
+      leftParts[1].localeCompare(rightParts[1], "nn-NO") ||
+      Number(leftParts[2]) - Number(rightParts[2]) ||
+      leftParts[3].localeCompare(rightParts[3], "nn-NO")
+    );
+  }
+
+  const recordsByTsb = new Map();
+  for (const candidate of recordsByBin) {
+    const code = candidate.id.toLowerCase();
+    const group = recordsByTsb.get(code) ?? [];
+    group.push(candidate);
+    recordsByTsb.set(code, group);
+  }
+  const orderedTsbCodes = [...recordsByTsb.keys()].sort(compareTsbCodes);
+
+  function recordNavigationTargets(record) {
+    const code = record.id.toLowerCase();
+    const sameTypeRecords = recordsByTsb.get(code) ?? [];
+    const recordIndex = sameTypeRecords.findIndex(
+      (candidate) => candidate.bin === record.bin,
+    );
+    const typeIndex = orderedTsbCodes.indexOf(code);
+    if (recordIndex < 0 || typeIndex < 0) {
+      const binIndex = recordsByBin.findIndex(
+        (candidate) => candidate.bin === record.bin,
+      );
+      return {
+        previous: binIndex > 0 ? recordsByBin[binIndex - 1] : null,
+        next:
+          binIndex >= 0 && binIndex < recordsByBin.length - 1
+            ? recordsByBin[binIndex + 1]
+            : null,
+      };
+    }
+
+    const previousTypeRecords =
+      typeIndex > 0
+        ? recordsByTsb.get(orderedTsbCodes[typeIndex - 1])
+        : null;
+    const nextTypeRecords =
+      typeIndex < orderedTsbCodes.length - 1
+        ? recordsByTsb.get(orderedTsbCodes[typeIndex + 1])
+        : null;
+    return {
+      previous:
+        sameTypeRecords[recordIndex - 1] ??
+        previousTypeRecords?.[previousTypeRecords.length - 1] ??
+        null,
+      next:
+        sameTypeRecords[recordIndex + 1] ?? nextTypeRecords?.[0] ?? null,
+    };
+  }
+
   function makeComparisonPicker(index, initialRecord, onChange) {
     let selected = initialRecord;
     const panel = document.createElement("div");
@@ -3395,11 +3514,73 @@
     comparisonDialog.showModal();
   }
 
+  function samlaTypeCode(record) {
+    const match = /^([a-f])(\d+)([a-z]?)$/i.exec(record.id ?? "");
+    if (!match) return null;
+    return `TSB ${match[1].toUpperCase()} ${Number(match[2])}${match[3].toUpperCase()}`;
+  }
+
+  function samlaTypeSearchUrl(typeCode) {
+    const query = encodeURIComponent(`NORM_RefCode:"${typeCode}"`);
+    return `https://samla.no/viewer/term/-/${query}/1/-/-/`;
+  }
+
+  window.openRecord = (record) => {
+    const detail = document.getElementById("detail");
+    detail.replaceChildren();
+
+    const backButton = document.createElement("button");
+    backButton.type = "button";
+    backButton.className = "secondary back";
+    backButton.textContent = "← Til søket";
+    backButton.addEventListener("click", () => window.show("home"));
+
+    const identifier = document.createElement("div");
+    identifier.className = "eyebrow";
+    identifier.textContent = `TSB ${record.id.toUpperCase()} / BIN ${record.bin}`;
+
+    const title = document.createElement("h1");
+    title.textContent = displayTitle(record);
+
+    const tabs = document.createElement("div");
+    tabs.className = "tabs";
+
+    const grid = document.createElement("div");
+    grid.className = "detailgrid";
+    const reading = document.createElement("article");
+    reading.className = "panel reading";
+    const readingTitle = document.createElement("h2");
+    readingTitle.textContent = "Balladetekst";
+    reading.append(readingTitle);
+    if (record.intro) {
+      const introduction = document.createElement("p");
+      introduction.textContent = record.intro;
+      reading.append(introduction);
+    }
+    for (const row of record.rows ?? []) {
+      const verse = document.createElement("div");
+      verse.className = "verse";
+      const number = document.createElement("span");
+      number.className = "num";
+      number.textContent = row.num ?? "";
+      const lines = document.createElement("div");
+      lines.className = "lines";
+      lines.textContent = row.text ?? "";
+      verse.append(number, lines);
+      reading.append(verse);
+    }
+    const side = document.createElement("aside");
+    grid.append(reading, side);
+    detail.append(backButton, identifier, title, tabs, grid);
+    window.show("detail");
+  };
+
   const originalRecordOpen = window.openRecord;
   if (typeof originalRecordOpen === "function") {
     window.openRecord = (record) => {
+      audioCatalog?.pauseAll();
       activeRecord = record;
-      detailReturnState = captureViewState();
+      if (currentPane !== "detail") detailReturnState = captureViewState();
       originalRecordOpen(record);
       const detail = document.getElementById("detail");
       const backButton = detail.querySelector(".back");
@@ -3428,6 +3609,7 @@
       versionStatus?.remove();
       const detailTitle = detail.querySelector("h1");
       if (detailTitle) {
+        detailTitle.tabIndex = -1;
         detailTitle.textContent = displayTitle(record);
         const rawTitle = sourceTitle(record);
         if (
@@ -3470,6 +3652,47 @@
         showVariantComparison(record),
       );
       tabs.append(compareButton);
+
+      const navigation = document.createElement("nav");
+      navigation.className = "record-navigation";
+      navigation.setAttribute("aria-label", "Førre og neste oppskrift");
+      const navigationButtons = document.createElement("div");
+      navigationButtons.className = "record-navigation-buttons";
+      const navigationHint = document.createElement("p");
+      navigationHint.className = "record-navigation-hint";
+      navigationHint.textContent =
+        "Same TSB først, deretter næraste TSB-type i registeret.";
+      const targets = recordNavigationTargets(record);
+      for (const [direction, target] of [
+        ["previous", targets.previous],
+        ["next", targets.next],
+      ]) {
+        const button = document.createElement("button");
+        button.className = "secondary";
+        button.type = "button";
+        button.disabled = !target;
+        const previous = direction === "previous";
+        button.textContent = target
+          ? `${previous ? "← Førre" : "Neste →"} · BIN ${target.bin}`
+          : previous
+            ? "← Førre"
+            : "Neste →";
+        const actionLabel = previous ? "Førre" : "Neste";
+        const targetLabel = target
+          ? `${actionLabel} oppskrift: ${recordSummary(target)}`
+          : `Ingen ${actionLabel.toLocaleLowerCase("nn")} oppskrift i registeret`;
+        button.setAttribute("aria-label", targetLabel);
+        button.title = targetLabel;
+        if (target) {
+          button.addEventListener("click", () => {
+            window.openRecord(target);
+            document.querySelector("#detail > h1")?.focus();
+          });
+        }
+        navigationButtons.append(button);
+      }
+      navigation.append(navigationButtons, navigationHint);
+      tabs.before(navigation);
 
       const printButton = document.createElement("button");
       printButton.className = "secondary print-record";
@@ -3574,6 +3797,28 @@
       });
       sourceDetails.append(sourceSummary, definitionList, copy);
 
+      const typeCode = samlaTypeCode(record);
+      if (typeCode) {
+        const samlaDetails = document.createElement("details");
+        samlaDetails.className = "record-information";
+        const samlaSummary = document.createElement("summary");
+        samlaSummary.textContent = "SAMLA: materiale med same TSB-kode";
+        const samlaLink = document.createElement("a");
+        samlaLink.href = samlaTypeSearchUrl(typeCode);
+        samlaLink.target = "_blank";
+        samlaLink.rel = "noopener noreferrer";
+        samlaLink.textContent = `Opne SAMLA-søket på ${typeCode}`;
+        const samlaNote = document.createElement("p");
+        samlaNote.textContent =
+          "Søket viser materiale registrert med same balladetype. Det stadfestar ikkje at eit dokument inneheld denne oppskrifta.";
+        samlaDetails.append(samlaSummary, samlaLink, samlaNote);
+        side.append(sourceDetails, samlaDetails);
+      } else {
+        side.append(sourceDetails);
+      }
+      const audioDetails = audioCatalog?.createTypeSection(record.id);
+      if (audioDetails) side.append(audioDetails);
+
       const noteDetails = document.createElement("details");
       noteDetails.className = "record-information";
       const noteSummary = document.createElement("summary");
@@ -3599,7 +3844,7 @@
         additionalActions.append(action);
       }
       additionalActions.append(fileDetails);
-      side.append(sourceDetails, noteDetails, additionalActions);
+      side.append(noteDetails, additionalActions);
     };
   }
 
@@ -3731,5 +3976,7 @@
   });
 
   window.render();
+  document.body.classList.remove("archive-loading");
+  document.getElementById("archiveLoading")?.remove();
   ensureMap();
 })();
