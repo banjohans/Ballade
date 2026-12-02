@@ -3074,6 +3074,7 @@ body.reading-fullscreen #detail .reading .verse .lines {
 
 .advanced-search-panel {
   width: min(520px, calc(100vw - 24px));
+  max-height: calc(100dvh - 96px - var(--amp-reserved-space, 0px));
   overflow-x: hidden;
 }
 
@@ -3296,6 +3297,7 @@ body.reading-fullscreen #detail .reading .verse .lines {
     right: auto;
     left: 0;
     width: min(520px, calc(100vw - 24px));
+    max-height: calc(100dvh - 164px - var(--amp-reserved-space, 0px));
   }
 
   .entry-grid {
@@ -4268,9 +4270,11 @@ body.reading-fullscreen #detail .reading .verse .lines {
 
 /* Refinement bar above the hit list. */
 .refine-bar {
+  position: relative;
+  z-index: 6;
   display: grid;
   flex: 0 0 auto;
-  grid-template-columns: minmax(200px, 1fr) minmax(150px, 220px) minmax(150px, 220px) auto;
+  grid-template-columns: minmax(200px, 1fr) repeat(3, minmax(130px, 200px)) auto;
   gap: 8px;
   margin: 2px 0 8px;
   padding: 8px;
@@ -4289,7 +4293,7 @@ body.reading-fullscreen #detail .reading .verse .lines {
   border-color: var(--green);
 }
 
-.refine-bar input,
+.refine-bar > input,
 .refine-bar select {
   width: 100%;
   min-width: 0;
@@ -4345,10 +4349,15 @@ body.reading-fullscreen #detail .reading .verse .lines {
 
 @media (max-width: 760px) {
   .refine-bar {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .refine-bar input {
+  .refine-bar .multi-choice.is-compact:last-of-type .multi-choice-panel {
+    right: 0;
+    left: auto;
+  }
+
+  .refine-bar > input {
     grid-column: 1 / -1;
   }
 
@@ -4395,7 +4404,7 @@ body.reading-fullscreen #detail .reading .verse .lines {
 /* Advanced search: checkbox groups where several values can be chosen. */
 .advanced-search-fields > label[for="mode"],
 .advanced-search-fields > #mode,
-.multi-choice,
+.advanced-search-fields > .multi-choice,
 .search-mode-help {
   grid-column: 1 / -1;
 }
@@ -4419,12 +4428,13 @@ body.reading-fullscreen #detail .reading .verse .lines {
 }
 
 .multi-choice summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  position: relative;
+  display: block;
+  min-width: 0;
   min-height: 40px;
-  padding: 8px 12px;
+  box-sizing: border-box;
+  padding: 8px 30px 8px 12px;
+  line-height: 22px;
   border: 1px solid var(--border);
   border-radius: 6px;
   background: #fff;
@@ -4441,8 +4451,16 @@ body.reading-fullscreen #detail .reading .verse .lines {
 
 .multi-choice summary::after {
   content: "⌄";
-  flex: none;
+  position: absolute;
+  top: 50%;
+  right: 11px;
   color: var(--muted);
+  line-height: 1;
+  transform: translateY(-50%);
+}
+
+.multi-choice details {
+  min-width: 0;
 }
 
 .multi-choice details[open] summary::after {
@@ -4477,23 +4495,27 @@ body.reading-fullscreen #detail .reading .verse .lines {
 
 .multi-choice-list {
   display: grid;
-  max-height: 220px;
+  align-content: start;
+  max-height: min(280px, 42dvh);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
+.filters .multi-choice-option,
 .multi-choice-option {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 9px;
-  margin: 0 !important;
+  margin: 0;
   padding: 7px 6px;
   border-radius: 5px;
   cursor: pointer;
+  font-size: 14px;
   font-weight: 400;
 }
 
+.filters .multi-choice-option[hidden],
 .multi-choice-option[hidden] {
   display: none;
 }
@@ -4523,4 +4545,46 @@ body.reading-fullscreen #detail .reading .verse .lines {
 
 .caveat-button.is-info {
   color: var(--green);
+}
+
+/* Compact checkbox filters in the bar above result lists open as a small floating panel. */
+.multi-choice.is-compact {
+  margin: 0;
+  min-width: 0;
+}
+
+.multi-choice.is-compact summary {
+  min-height: 0;
+  padding: 8px 26px 8px 10px;
+  line-height: 20px;
+  border-radius: 7px;
+  font-size: 14px;
+}
+
+.multi-choice.is-compact .multi-choice-panel {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 30;
+  width: min(300px, calc(100vw - 24px));
+  margin: 0;
+  background: #fff;
+  box-shadow: 0 14px 34px #10231e26;
+}
+
+.multi-choice-group {
+  padding: 8px 6px 2px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.multi-choice-group[hidden] {
+  display: none;
+}
+
+.multi-choice-option.is-grouped {
+  padding-left: 12px;
 }

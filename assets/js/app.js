@@ -604,28 +604,37 @@
 
   const modeSelect = document.getElementById("mode");
   modeSelect.replaceChildren(
-    new Option("Søk med same skrivemåte", "exact"),
     new Option("Finn liknande skrivemåtar", "similar"),
+    new Option("Berre same skrivemåte", "exact"),
   );
-  modeSelect.value = "exact";
+  modeSelect.value = "similar";
   const resultCountFormatter = new Intl.NumberFormat(["nn-NO", "nb-NO"]);
   const countWithNoun = (count, singular, plural) =>
     `${resultCountFormatter.format(count)} ${count === 1 ? singular : plural}`;
 
-  // Checkbox filter for advanced search. Several values can be ticked; none ticked means all.
+  // Shared checkbox filter used in advanced search and above result lists. Several values can be
+  // ticked; none ticked means all. Options (and their counts) can be replaced while keeping the choice.
   const openMultiChoices = new Set();
-  function createMultiChoice({ id, legend, allLabel, options, help = null, searchable = false }) {
+  function createMultiChoice({
+    id,
+    legend,
+    allLabel,
+    options = [],
+    help = null,
+    searchable = false,
+    compact = false,
+  }) {
     const field = document.createElement("div");
-    field.className = "multi-choice";
+    field.className = `multi-choice${compact ? " is-compact" : ""}`;
     field.id = id;
     field.setAttribute("role", "group");
     const heading = document.createElement("span");
-    heading.className = "multi-choice-legend";
+    heading.className = compact ? "visually-hidden" : "multi-choice-legend";
     heading.id = `${id}Legend`;
     heading.textContent = legend;
     field.setAttribute("aria-labelledby", heading.id);
     const legendRow = document.createElement("div");
-    legendRow.className = "multi-choice-head";
+    legendRow.className = compact ? "" : "multi-choice-head";
     legendRow.append(heading);
     if (help) legendRow.append(help);
 
@@ -646,27 +655,6 @@
     }
     const list = document.createElement("div");
     list.className = "multi-choice-list";
-    const boxes = options.map((option) => {
-      const row = document.createElement("label");
-      row.className = "multi-choice-option";
-      const box = document.createElement("input");
-      box.type = "checkbox";
-      box.value = option.value;
-      const text = document.createElement("span");
-      text.textContent = option.label;
-      row.append(box, text);
-      if (option.count !== undefined) {
-        const number = document.createElement("span");
-        number.className = "multi-choice-count";
-        number.textContent = resultCountFormatter.format(option.count);
-        number.setAttribute("aria-label", countWithNoun(option.count, "oppskrift", "oppskrifter"));
-        row.append(number);
-      }
-      if (option.title) row.title = option.title;
-      row.dataset.search = normalizeSearch(`${option.label} ${option.search ?? ""}`);
-      list.append(row);
-      return box;
-    });
     const clear = document.createElement("button");
     clear.type = "button";
     clear.className = "secondary multi-choice-clear";
@@ -675,34 +663,114 @@
     details.append(summary, panel);
     field.append(legendRow, details);
 
-    const labels = new Map(options.map((option) => [option.value, option.label]));
+    const chosen = new Set();
+    const labels = new Map();
+    let order = [];
+
+    function applyFilter() {
+      const query = filterInput ? normalizeSearch(filterInput.value) : "";
+      for (const row of list.children) {
+        if (row.classList.contains("multi-choice-group")) row.hidden = Boolean(query);
+        else row.hidden = Boolean(query) && !row.dataset.search.includes(query);
+      }
+    }
+
+    function renderOptions(nextOptions) {
+      const known = new Set(nextOptions.map((option) => option.value));
+      // A ticked value that no longer occurs in the hits stays visible (with 0) so it can be unticked.
+      const kept = [...chosen]
+        .filter((value) => !known.has(value))
+        .map((value) => ({ value, label: labels.get(value) ?? value, count: 0 }));
+      const all = [...nextOptions, ...kept];
+      order = all.map((option) => option.value);
+      for (const option of all) labels.set(option.value, option.label);
+      const rows = [];
+      let currentGroup = null;
+      for (const option of all) {
+        if (option.group && option.group !== currentGroup) {
+          currentGroup = option.group;
+          const group = document.createElement("div");
+          group.className = "multi-choice-group";
+          group.textContent = option.group;
+          group.setAttribute("aria-hidden", "true");
+          rows.push(group);
+        }
+        const row = document.createElement("label");
+        row.className = `multi-choice-option${option.group ? " is-grouped" : ""}`;
+        const box = document.createElement("input");
+        box.type = "checkbox";
+        box.value = option.value;
+        box.checked = chosen.has(option.value);
+        const text = document.createElement("span");
+        text.textContent = option.label;
+        row.append(box, text);
+        if (option.count !== undefined) {
+          const number = document.createElement("span");
+          number.className = "multi-choice-count";
+          number.textContent = resultCountFormatter.format(option.count);
+          number.setAttribute("aria-label", countWithNoun(option.count, "oppskrift", "oppskrifter"));
+          row.append(number);
+        }
+        if (option.title) row.title = option.title;
+        row.dataset.search = normalizeSearch(`${option.label} ${option.search ?? ""}`);
+        rows.push(row);
+      }
+      const scrollTop = list.scrollTop;
+      const focusedValue = list.contains(document.activeElement) ? document.activeElement.value : null;
+      list.replaceChildren(...rows);
+      list.scrollTop = scrollTop;
+      if (focusedValue !== null) {
+        [...list.querySelectorAll("input")]
+          .find((box) => box.value === focusedValue)
+          ?.focus({ preventScroll: true });
+      }
+      applyFilter();
+      update();
+    }
+
     const api = {
       element: field,
       onchange: null,
       get values() {
-        return boxes.filter((box) => box.checked).map((box) => box.value);
+        return order.filter((value) => chosen.has(value));
       },
       set values(values) {
-        const chosen = new Set(values ?? []);
-        for (const box of boxes) box.checked = chosen.has(box.value);
-        update();
+        chosen.clear();
+        for (const value of values ?? []) chosen.add(value);
+        for (const box of list.querySelectorAll("input")) box.checked = chosen.has(box.value);
+        if ([...chosen].some((value) => !order.includes(value))) {
+          renderOptions(currentOptions);
+        } else {
+          update();
+        }
+      },
+      setOptions(nextOptions) {
+        currentOptions = nextOptions;
+        renderOptions(nextOptions);
       },
       close() {
         details.open = false;
       },
     };
+    let currentOptions = options;
     function update() {
       const values = api.values;
       summary.textContent = !values.length
         ? allLabel
         : values.length === 1
           ? labels.get(values[0])
-          : `${labels.get(values[0])} + ${values.length - 1} til`;
+          : compact
+            ? `${legend} · ${values.length}`
+            : `${labels.get(values[0])} + ${values.length - 1} til`;
       summary.title = values.map((value) => labels.get(value)).join(", ") || allLabel;
       field.classList.toggle("has-selection", values.length > 0);
       clear.disabled = !values.length;
     }
-    list.addEventListener("change", () => {
+    list.addEventListener("change", (event) => {
+      const box = event.target;
+      if (!(box instanceof HTMLInputElement)) return;
+      if (box.checked) chosen.add(box.value);
+      else chosen.delete(box.value);
       update();
       api.onchange?.();
     });
@@ -710,14 +778,15 @@
       api.values = [];
       api.onchange?.();
     });
-    filterInput?.addEventListener("input", () => {
-      const query = normalizeSearch(filterInput.value);
-      for (const row of list.children) row.hidden = Boolean(query) && !row.dataset.search.includes(query);
-    });
+    filterInput?.addEventListener("input", applyFilter);
     details.addEventListener("toggle", () => {
       if (details.open) {
         for (const other of openMultiChoices) if (other !== details) other.open = false;
         openMultiChoices.add(details);
+        // A scrolling container (such as the advanced search panel) brings the whole list into view.
+        window.requestAnimationFrame(() =>
+          panel.scrollIntoView({ block: "nearest", behavior: "smooth" }),
+        );
       } else {
         openMultiChoices.delete(details);
       }
@@ -729,13 +798,18 @@
       details.open = false;
       summary.focus();
     });
-    update();
+    renderOptions(options);
     return api;
   }
   document.addEventListener("click", (event) => {
+    if (!event.target.isConnected) return;
     for (const details of openMultiChoices) {
       if (!details.contains(event.target)) details.open = false;
     }
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !openMultiChoices.size) return;
+    for (const details of openMultiChoices) details.open = false;
   });
 
   const countBy = (keysOf) => {
@@ -855,7 +929,8 @@
     browseReturnState = null;
     restoreViewState(previousView);
   });
-  // Refinement bar: narrows the current hit list by text, year and county.
+  // Refinement bar: narrows the current hit list by text, year, county and collector. It uses the
+  // same checkbox filters as advanced search; county and collector share their choice with it.
   const refineBar = document.createElement("div");
   refineBar.className = "refine-bar";
   refineBar.setAttribute("role", "search");
@@ -865,15 +940,36 @@
   refineText.autocomplete = "off";
   refineText.placeholder = "Filtrer i treffa: tittel, stad, namn, BIN …";
   refineText.setAttribute("aria-label", "Filtrer i treffa");
-  const refineYear = document.createElement("select");
-  refineYear.setAttribute("aria-label", "Avgrens etter år");
-  const refineCounty = document.createElement("select");
-  refineCounty.setAttribute("aria-label", "Avgrens etter fylke");
+  const refineYear = createMultiChoice({
+    id: "refineYear",
+    legend: "År",
+    allLabel: "Alle år",
+    compact: true,
+  });
+  const refineCounty = createMultiChoice({
+    id: "refineCounty",
+    legend: "Fylke",
+    allLabel: "Alle fylke",
+    compact: true,
+  });
+  const refineCollector = createMultiChoice({
+    id: "refineCollector",
+    legend: "Innsamlar",
+    allLabel: "Alle innsamlarar",
+    compact: true,
+    searchable: true,
+  });
   const refineClear = document.createElement("button");
   refineClear.type = "button";
   refineClear.className = "secondary refine-clear";
   refineClear.textContent = "Fjern avgrensing";
-  refineBar.append(refineText, refineYear, refineCounty, refineClear);
+  refineBar.append(
+    refineText,
+    refineYear.element,
+    refineCounty.element,
+    refineCollector.element,
+    refineClear,
+  );
   resultList.before(refineBar);
   let refineTimer = null;
   refineText.addEventListener("input", () => {
@@ -887,27 +983,33 @@
       window.render();
     }
   });
-  refineYear.addEventListener("change", () => window.render());
-  refineCounty.addEventListener("change", () => {
-    if (refineCounty.value === "__MULTI__") return;
-    placeChoice.values = refineCounty.value ? [refineCounty.value] : [];
+  refineYear.onchange = () => window.render();
+  refineCounty.onchange = () => {
+    placeChoice.values = refineCounty.values;
     window.render();
-  });
+  };
+  refineCollector.onchange = () => {
+    collectorChoice.values = refineCollector.values;
+    window.render();
+  };
   refineClear.addEventListener("click", () => {
     refineText.value = "";
-    refineYear.value = "";
+    refineYear.values = [];
     placeChoice.values = [];
+    collectorChoice.values = [];
     window.render();
     refineText.focus();
   });
 
-  function yearFacetMatches(years, value) {
-    if (!value) return true;
-    if (value === "u") return !years.length;
-    const [kind, startText] = value.split(":");
-    const start = Number(startText);
-    const end = kind === "c" ? start + 99 : start + 9;
-    return years.some((year) => year >= start && year <= end);
+  function yearFacetMatches(years, values) {
+    if (!values.length) return true;
+    return values.some((value) => {
+      if (value === "u") return !years.length;
+      const [kind, startText] = value.split(":");
+      const start = Number(startText);
+      const end = kind === "c" ? start + 99 : start + 9;
+      return years.some((year) => year >= start && year <= end);
+    });
   }
 
   function refineTextMatches(record, text) {
@@ -925,11 +1027,7 @@
     ].some((value) => normalizeSearch(value).includes(text));
   }
 
-  function renderRefineOptions(yearCounts, countyCounts, total) {
-    const selectedYear = refineYear.value;
-    refineYear.replaceChildren(
-      new Option(`Alle år (${resultCountFormatter.format(total.year)})`, ""),
-    );
+  function renderRefineOptions(yearCounts, countyCounts, collectorCounts) {
     const centuries = new Map();
     for (const [key, value] of yearCounts) {
       if (!key.startsWith("d:")) continue;
@@ -939,84 +1037,54 @@
       list.push([decade, value]);
       centuries.set(century, list);
     }
+    const yearOptions = [];
     for (const century of [...centuries.keys()].sort((a, b) => a - b)) {
-      const optionGroup = document.createElement("optgroup");
-      optionGroup.label = `${century}–${century + 99}`;
-      optionGroup.append(
-        new Option(
-          `Heile ${century}–${century + 99} (${resultCountFormatter.format(yearCounts.get(`c:${century}`) ?? 0)})`,
-          `c:${century}`,
-        ),
-      );
-      for (const [decade, value] of centuries
-        .get(century)
-        .sort((a, b) => a[0] - b[0])) {
-        optionGroup.append(
-          new Option(
-            `${decade}–${decade + 9} (${resultCountFormatter.format(value)})`,
-            `d:${decade}`,
-          ),
-        );
+      const group = `${century}–${century + 99}`;
+      yearOptions.push({
+        value: `c:${century}`,
+        label: `Heile ${group}`,
+        count: yearCounts.get(`c:${century}`) ?? 0,
+        group,
+      });
+      for (const [decade, value] of centuries.get(century).sort((a, b) => a[0] - b[0])) {
+        yearOptions.push({ value: `d:${decade}`, label: `${decade}–${decade + 9}`, count: value, group });
       }
-      refineYear.append(optionGroup);
     }
     if (yearCounts.get("u")) {
-      refineYear.append(
-        new Option(
-          `Uvisst årstal (${resultCountFormatter.format(yearCounts.get("u"))})`,
-          "u",
-        ),
-      );
+      yearOptions.push({ value: "u", label: "Uvisst årstal", count: yearCounts.get("u"), group: "Utan søkbart årstal" });
     }
-    if (
-      [...refineYear.options].some((option) => option.value === selectedYear)
-    ) {
-      refineYear.value = selectedYear;
-    } else if (selectedYear) {
-      refineYear.add(new Option("Valt periode (0)", selectedYear));
-      refineYear.value = selectedYear;
-    }
+    refineYear.setOptions(yearOptions);
 
-    const chosenCounties = placeChoice.values;
-    const selectedCounty =
-      chosenCounties.length > 1 ? "__MULTI__" : (chosenCounties[0] ?? "");
-    refineCounty.replaceChildren(
-      new Option(
-        `Alle fylke (${resultCountFormatter.format(total.county)})`,
-        "",
-      ),
-    );
-    for (const [county, value] of [...countyCounts].sort(
-      (a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "nn-NO"),
-    )) {
-      if (county === "__NO_COUNTY__") continue;
-      refineCounty.add(
-        new Option(`${county} (${resultCountFormatter.format(value)})`, county),
-      );
-    }
+    const countyOptions = [...countyCounts]
+      .filter(([county]) => county !== "__NO_COUNTY__")
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "nn-NO"))
+      .map(([county, value]) => ({ value: county, label: county, count: value }));
     if (countyCounts.get("__NO_COUNTY__")) {
-      refineCounty.add(
-        new Option(
-          `Utan stad (${resultCountFormatter.format(countyCounts.get("__NO_COUNTY__"))})`,
-          "__NO_COUNTY__",
-        ),
-      );
+      countyOptions.push({ value: "__NO_COUNTY__", label: "Utan stad", count: countyCounts.get("__NO_COUNTY__") });
     }
-    if (selectedCounty === "__MULTI__") {
-      refineCounty.add(
-        new Option(`${chosenCounties.length} fylke valde i avansert søk`, "__MULTI__"),
-      );
-    } else if (
-      selectedCounty &&
-      ![...refineCounty.options].some(
-        (option) => option.value === selectedCounty,
-      )
-    ) {
-      refineCounty.add(new Option(`${selectedCounty} (0)`, selectedCounty));
-    }
-    refineCounty.value = selectedCounty;
+    refineCounty.setOptions(countyOptions);
+    refineCounty.values = placeChoice.values;
+
+    refineCollector.setOptions(
+      [...collectorCounts]
+        .sort((a, b) => b[1] - a[1] || collectorGroups.get(a[0]).label.localeCompare(collectorGroups.get(b[0]).label, "nn-NO"))
+        .map(([key, value]) => {
+          const group = collectorGroups.get(key);
+          return {
+            value: key,
+            label: group.label,
+            count: value,
+            search: group.variants.join(" "),
+          };
+        }),
+    );
+    refineCollector.values = collectorChoice.values;
+
     const active = Boolean(
-      refineText.value || refineYear.value || chosenCounties.length,
+      refineText.value ||
+        refineYear.values.length ||
+        placeChoice.values.length ||
+        collectorChoice.values.length,
     );
     refineClear.hidden = !active;
     refineBar.classList.toggle("is-active", active);
@@ -1076,11 +1144,7 @@
         )
       )
         continue;
-      if (
-        collectors.length &&
-        !(collectorKeysByBin.get(record.bin) ?? []).some((key) => collectors.includes(key))
-      )
-        continue;
+      const collectorKeys = collectorKeysByBin.get(record.bin) ?? [];
       if (browseLetter && !recordTitleMatchesLetter(record, browseLetter))
         continue;
       if (browseTitle && !recordTitleCandidates(record).includes(browseTitle))
@@ -1119,19 +1183,23 @@
         match,
         counties,
         years,
+        collectorKeys,
         placeOk,
-        yearOk: yearFacetMatches(years, refineYear.value),
+        collectorOk:
+          !collectors.length || collectorKeys.some((key) => collectors.includes(key)),
+        yearOk: yearFacetMatches(years, refineYear.values),
         textOk: refineTextMatches(record, refineTextQuery),
       });
     }
 
+    // Each facet counts the hits that pass every other filter, so a count says what ticking adds.
     const yearCounts = new Map();
     const countyCounts = new Map();
+    const collectorCounts = new Map();
     const bump = (map, key) => map.set(key, (map.get(key) ?? 0) + 1);
-    const total = { year: 0, county: 0 };
     for (const candidate of candidates) {
-      if (candidate.placeOk && candidate.textOk) {
-        total.year += 1;
+      if (!candidate.textOk) continue;
+      if (candidate.placeOk && candidate.collectorOk) {
         if (!candidate.years.length) bump(yearCounts, "u");
         const decades = new Set(
           candidate.years.map((year) => Math.floor(year / 10) * 10),
@@ -1142,17 +1210,19 @@
         for (const decade of decades) bump(yearCounts, `d:${decade}`);
         for (const century of centuriesSeen) bump(yearCounts, `c:${century}`);
       }
-      if (candidate.yearOk && candidate.textOk) {
-        total.county += 1;
+      if (candidate.yearOk && candidate.collectorOk) {
         if (!candidate.counties.length) bump(countyCounts, "__NO_COUNTY__");
         for (const county of new Set(candidate.counties))
           bump(countyCounts, county);
       }
-      if (candidate.placeOk && candidate.yearOk && candidate.textOk) {
+      if (candidate.yearOk && candidate.placeOk) {
+        for (const key of new Set(candidate.collectorKeys)) bump(collectorCounts, key);
+      }
+      if (candidate.placeOk && candidate.yearOk && candidate.collectorOk) {
         matches.push({ record: candidate.record, match: candidate.match });
       }
     }
-    renderRefineOptions(yearCounts, countyCounts, total);
+    renderRefineOptions(yearCounts, countyCounts, collectorCounts);
 
     matches.sort((left, right) => {
       if (query && left.match.score !== right.match.score) {
@@ -1374,7 +1444,7 @@
     placeChoice.values = [];
     dateChoice.values = [];
     collectorChoice.values = [];
-    modeSelect.value = "exact";
+    modeSelect.value = "similar";
     browseLetter = "";
     browsePeriod = "";
     browseCentury = "";
@@ -1382,7 +1452,7 @@
     browseCollector = "";
     browseUncertainDates = false;
     refineText.value = "";
-    refineYear.value = "";
+    refineYear.values = [];
   }
 
   function captureViewState() {
@@ -1406,7 +1476,7 @@
         ...resultList.querySelectorAll(".result-group:not([open])"),
       ].map((group) => group.dataset.tsb),
       refineText: refineText.value,
-      refineYear: refineYear.value,
+      refineYear: refineYear.values,
       detailScrollTop: document.getElementById("detail").scrollTop,
       readingScrollTop:
         document.querySelector("#detail .reading")?.scrollTop ?? 0,
@@ -1439,8 +1509,7 @@
     browseCollector = state.browseCollector ?? "";
     browseUncertainDates = state.browseUncertainDates;
     refineText.value = state.refineText ?? "";
-    if (state.refineYear) refineYear.add(new Option("", state.refineYear));
-    refineYear.value = state.refineYear ?? "";
+    refineYear.values = state.refineYear ?? [];
     window.render();
     resultList.classList.add("no-enter-animation");
     const closedResultGroups = new Set(state.closedResultGroups ?? []);
@@ -1788,7 +1857,7 @@
     const headingLink = document.createElement("button");
     headingLink.type = "button";
     headingLink.className = "entry-card-heading";
-    headingLink.setAttribute("aria-label", `${title} – ${openLabel.toLocaleLowerCase("nn")}`);
+    headingLink.setAttribute("aria-label", `${title} – ${openLabel[0].toLocaleLowerCase("nn")}${openLabel.slice(1)}`);
     headingLink.title = openLabel;
     headingLink.setAttribute("aria-haspopup", onOpen.opensDialog === false ? "false" : "dialog");
     const headingText = document.createElement("span");
