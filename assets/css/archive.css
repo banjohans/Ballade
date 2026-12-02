@@ -718,6 +718,52 @@
   white-space: nowrap;
 }
 
+.archive-app .foot {
+  position: relative;
+}
+
+.amp-launcher.is-in-footer {
+  position: absolute;
+  top: 5px;
+  bottom: auto;
+  z-index: 1;
+  max-width: min(340px, 42%);
+  padding: 3px 10px 3px 3px;
+  background: transparent;
+  color: var(--green);
+  font-size: 12px;
+  box-shadow: none;
+}
+
+.amp-launcher.is-in-footer:hover {
+  background: #24584d14;
+  box-shadow: none;
+  transform: translateX(-50%);
+}
+
+.amp-launcher.is-in-footer:hover .amp-launcher-text {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.amp-launcher.is-in-footer > .amp-icon:first-child {
+  width: 22px;
+  height: 22px;
+  background: var(--green);
+  color: #fff;
+}
+
+.amp-launcher.is-in-footer > .amp-icon:last-child {
+  display: none;
+}
+
+@media print {
+  .amp-launcher,
+  .audio-mini-player {
+    display: none !important;
+  }
+}
+
 body.has-audio-player #home,
 body.has-audio-player #results,
 body.has-audio-player .archive-app .detail,

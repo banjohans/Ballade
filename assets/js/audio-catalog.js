@@ -693,7 +693,15 @@
         this.playButton.focus({ preventScroll: true });
       });
 
-      document.body.append(root, this.launcher);
+      document.body.append(root);
+      // The collapsed player lives on the footer line; without a footer it floats at the bottom.
+      const footer = document.querySelector(".foot");
+      if (footer) {
+        this.launcher.classList.add("is-in-footer");
+        footer.append(this.launcher);
+      } else {
+        document.body.append(this.launcher);
+      }
       this.root = root;
       if (typeof ResizeObserver === "function") {
         new ResizeObserver(() => this.updateReservedSpace()).observe(root);
@@ -1068,13 +1076,32 @@
       }
     }
 
+    /**
+     * Lock screen, notification, headset and keyboard media keys. Only previous/next are
+     * registered for skipping (no ±10 s handlers), so iOS and Android show track buttons and a scrubber.
+     */
     setupMediaSession() {
       if (!("mediaSession" in navigator)) return;
       const handlers = {
-        play: () => this.play(),
+        play: () => (this.queue.currentId ? this.play() : this.togglePlay()),
         pause: () => this.pause(),
+        stop: () => {
+          this.pause();
+          this.audio.currentTime = 0;
+        },
         previoustrack: () => this.previous(),
         nexttrack: () => this.next(),
+        seekto: (details) => {
+          if (!Number.isFinite(details.seekTime)) return;
+          if (details.fastSeek && typeof this.audio.fastSeek === "function") {
+            this.audio.fastSeek(details.seekTime);
+          } else {
+            this.audio.currentTime = details.seekTime;
+          }
+          this.updatePositionState();
+        },
+        seekbackward: null,
+        seekforward: null,
       };
       for (const [action, handler] of Object.entries(handlers)) {
         try {
@@ -1083,15 +1110,68 @@
           // Unsupported actions are ignored by design.
         }
       }
+      ["play", "pause", "durationchange", "seeked", "ratechange", "emptied"].forEach((name) =>
+        this.audio.addEventListener(name, () => this.updatePositionState()),
+      );
+    }
+
+    updatePositionState() {
+      const session = navigator.mediaSession;
+      if (!session) return;
+      session.playbackState = !this.queue.currentId ? "none" : this.audio.paused ? "paused" : "playing";
+      if (typeof session.setPositionState !== "function") return;
+      const duration = this.audio.duration;
+      try {
+        if (Number.isFinite(duration) && duration > 0) {
+          session.setPositionState({
+            duration,
+            playbackRate: this.audio.playbackRate || 1,
+            position: Math.min(this.audio.currentTime || 0, duration),
+          });
+        } else {
+          session.setPositionState();
+        }
+      } catch {
+        // Some browsers reject position updates while a source is loading.
+      }
+    }
+
+    /** A plain square cover made on the fly, so lock screens show more than a grey note. */
+    mediaArtwork() {
+      if (this.artwork !== undefined) return this.artwork;
+      this.artwork = [];
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = 512;
+        canvas.height = 512;
+        const context = canvas.getContext("2d");
+        context.fillStyle = "#24584d";
+        context.fillRect(0, 0, 512, 512);
+        context.strokeStyle = "#946d37";
+        context.lineWidth = 10;
+        context.strokeRect(36, 36, 440, 440);
+        context.fillStyle = "#f7f5ef";
+        context.textAlign = "center";
+        context.font = "700 300px Georgia, serif";
+        context.fillText("B", 256, 360);
+        context.font = "600 34px Georgia, serif";
+        context.fillText("Balladearkivet", 256, 440);
+        this.artwork = [{ src: canvas.toDataURL("image/png"), sizes: "512x512", type: "image/png" }];
+      } catch {
+        // Artwork is optional.
+      }
+      return this.artwork;
     }
 
     updateMediaSession(recording) {
       if (!("mediaSession" in navigator) || typeof window.MediaMetadata !== "function") return;
       navigator.mediaSession.metadata = new window.MediaMetadata({
         title: recording.title,
-        artist: recording.singer || "Ukjend utøvar",
+        artist: [recording.singer || "Ukjend utøvar", recording.place].filter(Boolean).join(" · "),
         album: `Balladearkivet · TSB ${recording.tsb}`,
+        artwork: this.mediaArtwork(),
       });
+      this.updatePositionState();
     }
 
     renderTransport() {
