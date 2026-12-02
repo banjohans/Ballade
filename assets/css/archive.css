@@ -103,6 +103,10 @@
 .menu-close {
   display: block;
   margin: 0 0 10px auto;
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 1.5rem;
+  line-height: 1;
 }
 
 .legacy-menu-item {
@@ -292,6 +296,47 @@
   margin: 0 0 4px;
   font-family: inherit;
   font-size: 14px;
+}
+
+/* Card headings are links to the full overview of that way into the archive. */
+.entry-card-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: -4px -6px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--green);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.entry-card-heading:hover,
+.entry-card-heading:focus-visible {
+  background: #eaf0eb;
+  text-decoration-color: currentColor;
+}
+
+.entry-card-arrow {
+  font-size: 1.25em;
+  line-height: 1;
+  transition: transform 0.15s ease;
+}
+
+.entry-card-heading:hover .entry-card-arrow {
+  transform: translateX(2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .entry-card-arrow {
+    transition: none;
+  }
 }
 
 .entry-card > p {
@@ -1556,6 +1601,101 @@ body.has-audio-player .comparison-pane {
   background: var(--amp-paper-3);
 }
 
+.amp-round.is-on {
+  color: var(--amp-accent);
+  box-shadow: inset 0 0 0 1.5px var(--amp-accent);
+}
+
+/* Choose, create, rename, delete, save and import the reader's own lists. */
+.amp-list-manager {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.amp-list-select {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.amp-list-select select {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--amp-paper-3);
+  border-radius: 999px;
+  background: var(--amp-field);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13.5px;
+}
+
+.amp-list-actions {
+  flex: none;
+  display: flex;
+  gap: 4px;
+}
+
+.amp-list-actions .amp-round {
+  width: 34px;
+  height: 34px;
+}
+
+.amp-list-actions .amp-round svg {
+  width: 16px;
+  height: 16px;
+}
+
+@media (max-width: 430px) {
+  .amp-list-manager {
+    flex-wrap: wrap;
+  }
+
+  .amp-list-select {
+    flex-basis: 100%;
+  }
+
+  .amp-list-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+
+/* Switch between the queue the player is going through and the reader's own list. */
+.amp-segments {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--amp-paper-2);
+}
+
+.amp-segment {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.amp-segment[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--amp-paper);
+}
+
 .amp-round.is-primary,
 .amp-round.is-primary:hover {
   background: var(--ink);
@@ -2529,12 +2669,18 @@ a[target="_blank"]::after {
 }
 
 body.reading-fullscreen .reading-fullscreen-exit {
-  display: block;
+  display: grid;
+  place-items: center;
   position: fixed;
-  top: calc(10px + env(safe-area-inset-top));
+  top: calc(9px + env(safe-area-inset-top));
   right: 14px;
   z-index: 42;
+  width: 44px;
+  height: 44px;
+  padding: 0;
   background: #fff;
+  font-size: 1.6rem;
+  line-height: 1;
 }
 
 .reading-fullscreen-nav {
@@ -2552,7 +2698,7 @@ body.reading-fullscreen .reading-fullscreen-nav {
   align-items: center;
   gap: 6px;
   height: calc(var(--reading-bar-height) + env(safe-area-inset-top));
-  padding: env(safe-area-inset-top) 160px 0 14px;
+  padding: env(safe-area-inset-top) 70px 0 14px;
   border-bottom: 1px solid var(--border);
   background: var(--white);
 }
@@ -4244,4 +4390,137 @@ body.reading-fullscreen #detail .reading .verse .lines {
 
 .feedback-form .primary {
   justify-self: start;
+}
+
+/* Advanced search: checkbox groups where several values can be chosen. */
+.advanced-search-fields > label[for="mode"],
+.advanced-search-fields > #mode,
+.multi-choice,
+.search-mode-help {
+  grid-column: 1 / -1;
+}
+
+.multi-choice {
+  display: grid;
+  gap: 5px;
+  margin: 5px 0;
+}
+
+.multi-choice-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.multi-choice details {
+  position: relative;
+}
+
+.multi-choice summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+  list-style: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.multi-choice summary::-webkit-details-marker {
+  display: none;
+}
+
+.multi-choice summary::after {
+  content: "⌄";
+  flex: none;
+  color: var(--muted);
+}
+
+.multi-choice details[open] summary::after {
+  content: "⌃";
+}
+
+.multi-choice.has-selection summary {
+  border-color: var(--green);
+  box-shadow: inset 0 0 0 1px var(--green);
+  color: var(--green);
+  font-weight: 650;
+}
+
+.multi-choice-panel {
+  display: grid;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #fbfaf6;
+}
+
+.multi-choice-filter {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+}
+
+.multi-choice-list {
+  display: grid;
+  max-height: 220px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.multi-choice-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  margin: 0 !important;
+  padding: 7px 6px;
+  border-radius: 5px;
+  cursor: pointer;
+  font-weight: 400;
+}
+
+.multi-choice-option[hidden] {
+  display: none;
+}
+
+.multi-choice-option:hover {
+  background: #eaf0eb;
+}
+
+.multi-choice-option input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--green);
+}
+
+.multi-choice-count {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.multi-choice-clear {
+  justify-self: end;
+  padding: 5px 10px;
+  font-size: 12.5px;
+}
+
+.caveat-button.is-info {
+  color: var(--green);
 }

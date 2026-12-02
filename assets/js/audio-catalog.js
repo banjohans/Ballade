@@ -3,6 +3,7 @@
 (() => {
   const AUDIO_ENDPOINT = "https://folkedans-redaksjon.vercel.app/api/audio";
   const PLAYLIST_STORAGE_KEY = "balladearkiv-audio-playlist-v1";
+  const PLAYLISTS_STORAGE_KEY = "balladearkiv-audio-playlists-v2";
   const SETTINGS_STORAGE_KEY = "balladearkiv-audio-settings-v1";
   const DRAG_TYPE = "application/x-balladearkiv-recording";
   const PLAYBACK_RATES = [0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5];
@@ -43,6 +44,10 @@
     check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
     grip: '<g fill="currentColor" stroke="none"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></g>',
     back: '<path d="m15 18-6-6 6-6"/>',
+    download: '<path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/>',
+    upload: '<path d="M12 16V5M7 9.5l5-5 5 5M5 19.5h14"/>',
+    pencil: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
+    listPlus: '<path d="M4 6h11M4 11h11M4 16h7M18 13v6M15 16h6"/>',
     queue: '<path d="M4 6h12M4 11h12M4 16h7"/><path d="M15 15.5v4l3.5-2z" fill="currentColor"/>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.4"/>',
     book: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v15H5.5A1.5 1.5 0 0 0 4 20.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v15h5.5a1.5 1.5 0 0 1 1.5 1.5z"/>',
@@ -313,12 +318,108 @@
   ];
   const CATEGORY_BY_KEY = new Map(CATEGORIES.map((category) => [category.key, category]));
 
-  /** The reader's own playlist: only recording IDs, stored in this browser. */
+  const PLAYLIST_FILE_FORMAT = "balladearkivet-spelelister";
+  const PLAYLIST_FILE_VERSION = 1;
+  const MAX_PLAYLISTS = 50;
+  const MAX_PLAYLIST_ITEMS = 1000;
+  const MAX_PLAYLIST_NAME = 80;
+  const MAX_IMPORT_BYTES = 1024 * 1024;
+
+  function cleanListName(value, fallback = "Speleliste") {
+    const name = String(value ?? "").replace(/\s+/g, " ").trim().slice(0, MAX_PLAYLIST_NAME);
+    return name || fallback;
+  }
+
+  function newListId() {
+    return `liste-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  }
+
+  function readRecordingIds(values, limit = Infinity) {
+    if (!Array.isArray(values)) throw new Error("Spelelista manglar ei gyldig opptaksliste.");
+    if (values.length > limit) throw new Error(`Ei speleliste kan ha høgst ${limit} opptak.`);
+    const ids = values.map((value) => (typeof value === "string" ? value : value?.id));
+    if (ids.some((id) => typeof id !== "string" || !id.trim())) {
+      throw new Error("Spelelista inneheld ein ugyldig opptaks-ID.");
+    }
+    if (new Set(ids).size !== ids.length) {
+      throw new Error("Spelelista inneheld same opptaks-ID fleire gonger.");
+    }
+    return ids;
+  }
+
+  /**
+   * File format for sharing playlists between people. Only recording IDs are read back; titles,
+   * performers and TSB are written alongside as a human-readable reference and are ignored on import.
+   */
+  const PlaylistFile = {
+    serialize(lists, describe) {
+      return JSON.stringify(
+        {
+          format: PLAYLIST_FILE_FORMAT,
+          version: PLAYLIST_FILE_VERSION,
+          exported: new Date().toISOString(),
+          note: "Spelelister frå Balladearkivet. Opptaka er identifiserte med ID frå lydregisteret; titlar og utøvarar er berre til informasjon.",
+          playlists: lists.map((list) => ({
+            name: list.name,
+            recordings: list.ids.map((id) => ({ id, ...describe(id) })),
+          })),
+        },
+        null,
+        2,
+      );
+    },
+
+    parse(text) {
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch {
+        throw new Error("Fila er ikkje gyldig JSON.");
+      }
+      // A bare array of IDs, or a single list object, is accepted too.
+      if (Array.isArray(data)) data = { playlists: [{ name: "Importert speleliste", recordings: data }] };
+      if (data && !data.playlists && Array.isArray(data.recordings)) data = { playlists: [data] };
+      if (!data || typeof data !== "object" || !Array.isArray(data.playlists)) {
+        throw new Error("Fila inneheld ingen spelelister frå Balladearkivet.");
+      }
+      if (data.format !== undefined && data.format !== PLAYLIST_FILE_FORMAT) {
+        throw new Error("Fila har eit ukjent format.");
+      }
+      if (data.version !== undefined && data.version !== PLAYLIST_FILE_VERSION) {
+        throw new Error("Fila har ein ukjend versjon.");
+      }
+      if (!data.playlists.length) throw new Error("Fila inneheld ingen spelelister.");
+      if (data.playlists.length > MAX_PLAYLISTS) {
+        throw new Error(`Fila inneheld meir enn ${MAX_PLAYLISTS} spelelister.`);
+      }
+      return data.playlists.map((list, index) => {
+        if (!list || typeof list !== "object" || Array.isArray(list)) {
+          throw new Error(`Speleliste ${index + 1} har eit ugyldig format.`);
+        }
+        if (list.name !== undefined && (typeof list.name !== "string" || !list.name.trim())) {
+          throw new Error(`Speleliste ${index + 1} har eit ugyldig namn.`);
+        }
+        return {
+          name: list.name ?? `Importert speleliste ${index + 1}`,
+          ids: readRecordingIds(list.recordings ?? list.ids),
+        };
+      });
+    },
+  };
+
+  /**
+   * The reader's own playlists, stored in this browser as recording IDs only. One list is active;
+   * add/remove/move act on that list. The single list from earlier versions becomes the first list.
+   */
   class PlaylistStore {
-    constructor(storageKey) {
+    constructor(storageKey, legacyKey) {
       this.storageKey = storageKey;
-      this.ids = [];
+      this.legacyKey = legacyKey;
+      this.lists = [];
+      this.activeId = null;
       this.error = "";
+      this.readFailed = false;
+      this.readError = "";
       this.listeners = new Set();
       this.load();
     }
@@ -326,17 +427,52 @@
     load() {
       try {
         const saved = window.localStorage.getItem(this.storageKey);
-        if (saved === null) return;
-        const parsed = JSON.parse(saved);
-        if (!Array.isArray(parsed) || parsed.some((id) => typeof id !== "string" || !id.trim())) {
-          throw new Error("Spelelista har eit ugyldig format.");
+        if (saved !== null) {
+          const parsed = JSON.parse(saved);
+          if (!parsed || parsed.version !== 2 || !Array.isArray(parsed.lists) || !parsed.lists.length) {
+            throw new Error("Spelelistene har eit ugyldig format.");
+          }
+          const lists = parsed.lists.map((list) => {
+            if (!list || typeof list.id !== "string" || !list.id || typeof list.name !== "string" || !list.name.trim()) {
+              throw new Error("Spelelistene har eit ugyldig format.");
+            }
+            return { id: list.id, name: list.name, ids: readRecordingIds(list.ids) };
+          });
+          if (new Set(lists.map((list) => list.id)).size !== lists.length ||
+              !lists.some((list) => list.id === parsed.activeId)) {
+            throw new Error("Spelelistene har eit ugyldig format.");
+          }
+          this.lists = lists;
+          this.activeId = parsed.activeId;
+        } else {
+          const legacy = window.localStorage.getItem(this.legacyKey);
+          const ids = legacy === null ? [] : readRecordingIds(JSON.parse(legacy));
+          this.lists = [{ id: newListId(), name: "Mi speleliste", ids }];
         }
-        this.ids = [...new Set(parsed)];
       } catch (error) {
-        console.error("Kunne ikkje lese spelelista frå nettlesaren.", error);
-        this.error =
-          "Den lokalt lagra spelelista kunne ikkje lesast. Ei ny liste kan lagrast etter endring.";
+        console.error("Kunne ikkje lese spelelistene frå nettlesaren.", error);
+        this.readFailed = true;
+        this.error = this.readError =
+          "Dei lagra spelelistene kunne ikkje lesast. Endringar vert ikkje lagra, slik at eksisterande data ikkje vert overskrivne.";
       }
+      if (!this.lists.length) this.lists = [{ id: newListId(), name: "Mi speleliste", ids: [] }];
+      if (!this.lists.some((list) => list.id === this.activeId)) this.activeId = this.lists[0].id;
+    }
+
+    get active() {
+      return this.lists.find((list) => list.id === this.activeId) ?? this.lists[0];
+    }
+
+    get ids() {
+      return this.active.ids;
+    }
+
+    set ids(value) {
+      this.active.ids = value;
+    }
+
+    get name() {
+      return this.active.name;
     }
 
     onChange(listener) {
@@ -345,11 +481,19 @@
 
     commit(message) {
       try {
-        window.localStorage.setItem(this.storageKey, JSON.stringify(this.ids));
+        if (this.readFailed) {
+          this.error = this.readError;
+          this.listeners.forEach((listener) => listener(this.error, true));
+          return;
+        }
+        window.localStorage.setItem(
+          this.storageKey,
+          JSON.stringify({ version: 2, activeId: this.activeId, lists: this.lists }),
+        );
         this.error = "";
       } catch (error) {
-        console.error("Kunne ikkje lagre spelelista i nettlesaren.", error);
-        this.error = "Spelelista kan ikkje lagrast lokalt i denne nettlesaren.";
+        console.error("Kunne ikkje lagre spelelistene i nettlesaren.", error);
+        this.error = "Spelelistene kan ikkje lagrast lokalt i denne nettlesaren.";
       }
       this.listeners.forEach((listener) => listener(this.error || message, Boolean(this.error)));
     }
@@ -360,21 +504,28 @@
 
     add(ids, index = this.ids.length) {
       const fresh = [...new Set(ids)].filter((id) => !this.has(id));
+      const room = MAX_PLAYLIST_ITEMS - this.ids.length;
       if (!fresh.length) return 0;
+      if (fresh.length > room) {
+        this.error = `Lista kan ha høgst ${MAX_PLAYLIST_ITEMS} opptak. Ingen opptak vart lagde til.`;
+        this.listeners.forEach((listener) => listener(this.error, true));
+        return 0;
+      }
+      const added = fresh.slice(0, room);
       const position = Math.max(0, Math.min(index, this.ids.length));
-      this.ids.splice(position, 0, ...fresh);
+      this.ids.splice(position, 0, ...added);
       this.commit(
-        fresh.length === 1
-          ? "Opptaket er lagt i spelelista."
-          : `${fresh.length} opptak er lagde i spelelista.`,
+        added.length === 1
+          ? `Opptaket er lagt i «${this.name}».`
+          : `${added.length} opptak er lagde i «${this.name}».`,
       );
-      return fresh.length;
+      return added.length;
     }
 
     remove(id) {
       if (!this.has(id)) return;
       this.ids = this.ids.filter((item) => item !== id);
-      this.commit("Opptaket er fjerna frå spelelista.");
+      this.commit(`Opptaket er fjerna frå «${this.name}».`);
     }
 
     move(from, to) {
@@ -383,7 +534,7 @@
       }
       const [id] = this.ids.splice(from, 1);
       this.ids.splice(to, 0, id);
-      this.commit("Rekkjefølgja i spelelista er oppdatert.");
+      this.commit("Rekkjefølgja er oppdatert.");
       return true;
     }
 
@@ -392,13 +543,79 @@
         ids.length === this.ids.length && ids.every((id) => this.has(id));
       if (!same || ids.every((id, index) => id === this.ids[index])) return;
       this.ids = [...ids];
-      this.commit("Rekkjefølgja i spelelista er oppdatert.");
+      this.commit("Rekkjefølgja er oppdatert.");
     }
 
     clear() {
       if (!this.ids.length) return;
       this.ids = [];
-      this.commit("Spelelista er tømd.");
+      this.commit(`«${this.name}» er tømd.`);
+    }
+
+    uniqueName(name) {
+      const base = name;
+      const taken = new Set(this.lists.map((list) => list.name));
+      if (!taken.has(base)) return base;
+      for (let number = 2; ; number += 1) {
+        const candidate = `${base} ${number}`;
+        if (!taken.has(candidate)) return candidate;
+      }
+    }
+
+    select(id) {
+      if (!this.lists.some((list) => list.id === id) || id === this.activeId) return;
+      this.activeId = id;
+      this.commit(`«${this.name}» er vald.`);
+    }
+
+    create(name, ids = []) {
+      if (this.lists.length >= MAX_PLAYLISTS) {
+        this.error = `Du kan ha opptil ${MAX_PLAYLISTS} spelelister.`;
+        this.listeners.forEach((listener) => listener(this.error, true));
+        return null;
+      }
+      const list = { id: newListId(), name: this.uniqueName(cleanListName(name)), ids: readRecordingIds(ids, MAX_PLAYLIST_ITEMS) };
+      this.lists.push(list);
+      this.activeId = list.id;
+      this.commit(`«${list.name}» er oppretta.`);
+      return list;
+    }
+
+    rename(name) {
+      const next = cleanListName(name, this.name);
+      if (next === this.name) return;
+      this.active.name = this.lists.some((list) => list !== this.active && list.name === next)
+        ? this.uniqueName(next)
+        : next;
+      this.commit(`Lista heiter no «${this.name}».`);
+    }
+
+    removeActive() {
+      const removed = this.name;
+      this.lists = this.lists.filter((list) => list.id !== this.activeId);
+      if (!this.lists.length) this.lists = [{ id: newListId(), name: "Mi speleliste", ids: [] }];
+      this.activeId = this.lists[0].id;
+      this.commit(`«${removed}» er sletta.`);
+    }
+
+    importLists(lists) {
+      const room = MAX_PLAYLISTS - this.lists.length;
+      if (lists.length > room) {
+        throw new Error(`Det er berre plass til ${Math.max(0, room)} fleire spelelister. Ingen vart importerte.`);
+      }
+      let firstId = null;
+      for (const incoming of lists) {
+        const list = { id: newListId(), name: this.uniqueName(incoming.name), ids: incoming.ids };
+        this.lists.push(list);
+        firstId ??= list.id;
+      }
+      if (firstId) this.activeId = firstId;
+      this.commit(
+        lists.length === 1
+          ? `«${this.name}» er importert.`
+          : `${lists.length} spelelister er importerte.`,
+      );
+      return lists.length;
     }
   }
 
@@ -538,19 +755,21 @@
   class MiniPlayer {
     constructor(catalog) {
       this.catalog = catalog;
-      this.playlist = new PlaylistStore(PLAYLIST_STORAGE_KEY);
+      this.playlist = new PlaylistStore(PLAYLISTS_STORAGE_KEY, PLAYLIST_STORAGE_KEY);
       this.queue = new PlaybackQueue();
       this.settings = loadSettings();
       this.queue.shuffle = this.settings.shuffle;
       this.queue.repeat = this.settings.repeat;
-      this.view = { tab: "library", category: "all", group: null, query: "" };
+      this.view = { tab: "library", category: "all", group: null, query: "", listMode: "queue" };
       this.root = null;
       this.attempt = 0;
       this.loading = false;
       this.loadError = null;
       this.libraryFrame = null;
       this.playlist.onChange((message, isError) => {
-        if (this.queue.kind === "playlist") this.queue.replaceIds(this.playlist.ids);
+        if (this.queue.kind === "playlist" && this.queue.sourceId === this.playlist.activeId) {
+          this.queue.replaceIds(this.playlist.ids.filter((id) => this.catalog.findRecording(id)));
+        }
         this.setStatus(message, isError);
         this.renderPanel();
         this.renderTransport();
@@ -826,7 +1045,7 @@
       this.tabLabels = {};
       for (const [key, label, iconName] of [
         ["library", "Bibliotek", "library"],
-        ["playlist", "Speleliste", "queue"],
+        ["playlist", "Kø og speleliste", "queue"],
         ["about", "Om opptaket", "info"],
       ]) {
         const tab = element("button", undefined, "amp-tab");
@@ -979,12 +1198,34 @@
     }
 
     startQueue(kind, label, ids, startId = null) {
+      if (kind === "playlist") ids = ids.filter((id) => this.catalog.findRecording(id));
       if (!ids.length) {
-        this.setStatus("Det finst ingen opptak å spele her.", true);
+        this.setStatus("Det finst ingen tilgjengelege opptak å spele her.", true);
         return;
       }
       const id = this.queue.load(kind, label, ids, startId);
+      // A playlist queue follows edits to the list it came from, not whichever list is shown later.
+      this.queue.sourceId = kind === "playlist" ? this.playlist.activeId : null;
       this.playId(id);
+      if (this.isShowingQueue) this.renderPanel();
+    }
+
+    get isShowingQueue() {
+      return Boolean(
+        this.panel && !this.panel.hidden && this.view.tab === "playlist" && this.view.listMode === "queue",
+      );
+    }
+
+    showQueue() {
+      this.view.listMode = "queue";
+      this.openPanel("playlist");
+      window.requestAnimationFrame(() => this.scrollCurrentIntoView());
+    }
+
+    scrollCurrentIntoView() {
+      this.panelBody
+        ?.querySelector('.amp-queue-list .amp-track[aria-current="true"]')
+        ?.scrollIntoView({ block: "nearest" });
     }
 
     shufflePlay(kind, label, ids) {
@@ -1013,6 +1254,16 @@
       // Rebuilding the lists here would interrupt scrolling, focus and drags in progress.
       if (this.view.tab === "about") this.renderPanel();
       else this.renderPlayingMarkers();
+      if (this.isShowingQueue) {
+        const progress = this.panelBody.querySelector(".amp-queue-view .amp-section-title p");
+        if (progress) progress.textContent = this.queueProgressText();
+        this.scrollCurrentIntoView();
+      }
+    }
+
+    queueProgressText() {
+      const position = Math.max(this.queue.position, 0) + 1;
+      return `${position} av ${this.queue.size}${this.queue.shuffle ? " · tilfeldig" : ""}`;
     }
 
     play() {
@@ -1112,6 +1363,7 @@
       this.queue.setShuffle(on);
       this.saveSettings();
       this.renderTransport();
+      if (this.isShowingQueue) this.renderPanel();
       if (announce) {
         this.setStatus(on ? "Tilfeldig rekkjefølgje er på." : "Tilfeldig rekkjefølgje er av.");
       }
@@ -1261,7 +1513,7 @@
       const count = this.playlist.ids.length;
       this.playlistCount.textContent = String(count);
       this.playlistCount.hidden = count === 0;
-      this.tabButtons.playlist.setAttribute("aria-label", `Speleliste, ${count} opptak`);
+      this.tabButtons.playlist.setAttribute("aria-label", `Kø og speleliste, ${count} opptak i mi speleliste`);
     }
 
     renderProgress() {
@@ -1617,30 +1869,201 @@
     }
 
     renderPlaylist() {
-      const frame = element("div", undefined, "amp-playlist-view");
-      const ids = this.playlist.ids;
-      const playAll = iconButton("play", "Spel spelelista", "amp-round is-primary");
-      playAll.disabled = !ids.length;
-      playAll.addEventListener("click", () =>
-        this.startQueue("playlist", "Mi speleliste", this.playlist.ids),
+      const frame = element("div", undefined, "amp-lists");
+      const switcher = element("div", undefined, "amp-segments");
+      switcher.setAttribute("role", "group");
+      switcher.setAttribute("aria-label", "Vel liste");
+      for (const [mode, label, count] of [
+        ["queue", "Spelar no", this.queue.size],
+        ["own", "Mine lister", this.playlist.ids.length],
+      ]) {
+        const button = element("button", undefined, "amp-segment");
+        button.type = "button";
+        button.setAttribute("aria-pressed", String(this.view.listMode === mode));
+        button.append(element("span", label));
+        if (count) button.append(element("span", String(count), "amp-count"));
+        button.addEventListener("click", () => {
+          this.view.listMode = mode;
+          this.renderPanel();
+          if (mode === "queue") window.requestAnimationFrame(() => this.scrollCurrentIntoView());
+        });
+        switcher.append(button);
+      }
+      frame.append(switcher, this.view.listMode === "queue" ? this.renderQueue() : this.renderOwnPlaylist());
+      return frame;
+    }
+
+    /** The list the player is going through right now, in play order (shuffled if shuffle is on). */
+    renderQueue() {
+      const frame = element("div", undefined, "amp-queue-view");
+      const order = this.queue.order;
+      if (!order.length) {
+        frame.append(
+          element("p", "Ingen kø enno. Trykk ▶, vel «Spel vidare» under «Om opptaket», eller spel ei gruppe frå biblioteket.", "amp-empty"),
+        );
+        return frame;
+      }
+      const shuffleButton = iconButton(
+        "shuffle",
+        this.queue.shuffle ? "Slå av tilfeldig rekkjefølgje" : "Slå på tilfeldig rekkjefølgje",
+        `amp-round${this.queue.shuffle ? " is-on" : ""}`,
       );
-      const shuffleAll = iconButton("shuffle", "Spel spelelista i tilfeldig rekkjefølgje", "amp-round");
-      shuffleAll.disabled = !ids.length;
-      shuffleAll.addEventListener("click", () =>
-        this.shufflePlay("playlist", "Mi speleliste", this.playlist.ids),
-      );
-      const clear = iconButton("trash", "Tøm spelelista", "amp-round");
-      clear.disabled = !ids.length;
-      clear.addEventListener("click", () => {
-        if (window.confirm("Vil du tømme spelelista? Ho er berre lagra i denne nettlesaren.")) {
-          this.playlist.clear();
-        }
-      });
+      shuffleButton.setAttribute("aria-pressed", String(this.queue.shuffle));
+      shuffleButton.addEventListener("click", () => this.setShuffle(!this.queue.shuffle));
+      const addAll = iconButton("plus", "Legg heile køen i spelelista", "amp-round");
+      addAll.disabled = order.every((id) => this.playlist.has(id));
+      addAll.addEventListener("click", () => this.playlist.add(order));
       frame.append(
         this.sectionHead(
-          "Mi speleliste",
+          this.queue.label || "Kø",
+          this.queueProgressText(),
+          [shuffleButton, addAll],
+        ),
+      );
+      const list = element("ol", undefined, "amp-tracks amp-queue-list");
+      order.forEach((id, index) => {
+        const recording = this.catalog.findRecording(id);
+        if (!recording) return;
+        const row = element("li", undefined, "amp-track");
+        row.dataset.recordingId = id;
+        if (id === this.queue.currentId) row.setAttribute("aria-current", "true");
+        const main = this.trackMain(recording, index + 1, () => this.playId(id));
+        const added = this.playlist.has(id);
+        const add = iconButton(
+          added ? "check" : "plus",
+          added ? `${recording.title} ligg i spelelista` : `Legg ${recording.title} i spelelista`,
+          `amp-track-add${added ? " is-added" : ""}`,
+        );
+        add.disabled = added;
+        add.addEventListener("click", () => this.playlist.add([id]));
+        row.append(main, add);
+        list.append(row);
+      });
+      frame.append(list);
+      return frame;
+    }
+
+    renderListManager() {
+      const bar = element("div", undefined, "amp-list-manager");
+      const label = element("label", undefined, "amp-list-select");
+      label.append(element("span", "Vel speleliste", "visually-hidden"));
+      const select = element("select");
+      for (const list of this.playlist.lists) {
+        const option = element("option", `${list.name} · ${list.ids.length} opptak`);
+        option.value = list.id;
+        option.selected = list.id === this.playlist.activeId;
+        select.append(option);
+      }
+      select.addEventListener("change", () => this.playlist.select(select.value));
+      label.append(select);
+
+      const create = iconButton("listPlus", "Ny speleliste", "amp-round");
+      create.addEventListener("click", () => {
+        const name = window.prompt("Namn på den nye spelelista:", this.playlist.uniqueName("Ny speleliste"));
+        if (name !== null) this.playlist.create(name);
+      });
+      const rename = iconButton("pencil", "Endre namn på spelelista", "amp-round");
+      rename.addEventListener("click", () => {
+        const name = window.prompt("Nytt namn på spelelista:", this.playlist.name);
+        if (name !== null) this.playlist.rename(name);
+      });
+      const remove = iconButton("trash", "Slett spelelista", "amp-round");
+      remove.addEventListener("click", () => {
+        const message = this.playlist.ids.length
+          ? `Vil du slette «${this.playlist.name}» med ${this.playlist.ids.length} opptak? Lagre ho som fil først om du vil ta vare på ho.`
+          : `Vil du slette «${this.playlist.name}»?`;
+        if (window.confirm(message)) this.playlist.removeActive();
+      });
+      const exportButton = iconButton("download", "Lagre spelelista som JSON-fil", "amp-round");
+      exportButton.addEventListener("click", () => this.exportPlaylists([this.playlist.active]));
+      const importButton = iconButton("upload", "Importer spelelister frå JSON-fil", "amp-round");
+      importButton.addEventListener("click", () => this.chooseImportFile());
+
+      const actions = element("div", undefined, "amp-list-actions");
+      actions.append(create, rename, remove, exportButton, importButton);
+      bar.append(label, actions);
+      return bar;
+    }
+
+    exportPlaylists(lists) {
+      const describe = (id) => {
+        const recording = this.catalog.findRecording(id);
+        return recording
+          ? { title: recording.title, singer: recording.singer || undefined, tsb: recording.tsb }
+          : {};
+      };
+      const text = PlaylistFile.serialize(lists, describe);
+      const slug =
+        lists.length === 1
+          ? lists[0].name.toLocaleLowerCase("nn").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "")
+          : "spelelister";
+      const link = element("a");
+      link.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+      link.download = `${slug || "speleliste"}.balladeliste.json`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      this.setStatus(
+        lists.length === 1 ? `«${lists[0].name}» er lagra som fil.` : `${lists.length} spelelister er lagra som fil.`,
+      );
+    }
+
+    chooseImportFile() {
+      const input = element("input");
+      input.type = "file";
+      input.accept = "application/json,.json";
+      input.addEventListener("change", () => {
+        const [file] = input.files ?? [];
+        if (file) this.importPlaylistFile(file);
+      });
+      input.click();
+    }
+
+    async importPlaylistFile(file) {
+      try {
+        if (file.size > MAX_IMPORT_BYTES) throw new Error("Fila er for stor til å vere ei speleliste.");
+        const lists = PlaylistFile.parse(await file.text());
+        const known = new Set(this.recordings.map((recording) => recording.id));
+        const missing = this.recordings.length
+          ? lists.reduce((count, list) => count + list.ids.filter((id) => !known.has(id)).length, 0)
+          : 0;
+        const imported = this.playlist.importLists(lists);
+        if (!imported) throw new Error(`Du har alt ${MAX_PLAYLISTS} spelelister. Slett nokre først.`);
+        this.view.listMode = "own";
+        this.renderPanel();
+        if (missing && !this.playlist.error) {
+          this.setStatus(
+            `${missing} opptak i fila finst ikkje i lydregisteret no og er merkte i lista.`,
+            true,
+          );
+        }
+      } catch (error) {
+        console.error("Kunne ikkje importere spelelister.", error);
+        this.setStatus(`Kunne ikkje importere: ${error.message}`, true);
+      }
+    }
+
+    renderOwnPlaylist() {
+      const frame = element("div", undefined, "amp-playlist-view");
+      const ids = this.playlist.ids;
+      const name = this.playlist.name;
+      frame.append(this.renderListManager());
+      const playAll = iconButton("play", `Spel «${name}»`, "amp-round is-primary");
+      playAll.disabled = !ids.length;
+      playAll.addEventListener("click", () =>
+        this.startQueue("playlist", name, this.playlist.ids),
+      );
+      const shuffleAll = iconButton("shuffle", `Spel «${name}» i tilfeldig rekkjefølgje`, "amp-round");
+      shuffleAll.disabled = !ids.length;
+      shuffleAll.addEventListener("click", () =>
+        this.shufflePlay("playlist", name, this.playlist.ids),
+      );
+      frame.append(
+        this.sectionHead(
+          name,
           ids.length ? `${ids.length} opptak · lagra i denne nettlesaren` : "Lagra i denne nettlesaren",
-          [playAll, shuffleAll, clear],
+          [playAll, shuffleAll],
         ),
       );
       if (this.playlist.error) {
@@ -1685,7 +2108,7 @@
       let main;
       if (recording) {
         main = this.trackMain(recording, index + 1, () =>
-          this.startQueue("playlist", "Mi speleliste", this.playlist.ids, id),
+          this.startQueue("playlist", this.playlist.name, this.playlist.ids, id),
         );
       } else {
         main = element("p", `Opptaket ${id} finst ikkje i noverande register.`, "amp-missing");
@@ -1838,14 +2261,15 @@
           const button = pillButton(label, iconName, "amp-related-button");
           button.append(element("span", String(ids.length), "amp-count"));
           button.setAttribute("aria-label", `Spel ${ids.length} opptak: ${label.toLocaleLowerCase("nn")}`);
-          button.addEventListener("click", () =>
+          button.addEventListener("click", () => {
             this.startQueue(
               "library",
               `${category.label}: ${category.describe(value, this.recordings.filter((item) => category.valueOf(item) === value))}`,
               ids,
               recording.id,
-            ),
-          );
+            );
+            this.showQueue();
+          });
           more.append(button);
         }
         if (more.childElementCount) {

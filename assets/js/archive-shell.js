@@ -52,7 +52,8 @@
     const closeMenu = document.createElement('button');
     closeMenu.className = 'secondary menu-close';
     closeMenu.type = 'button';
-    closeMenu.textContent = 'Lukk meny';
+    closeMenu.textContent = '×';
+    closeMenu.setAttribute('aria-label', 'Lukk meny');
     closeMenu.addEventListener('click', () => menuDialog.close());
 
     const menuButtons = [...navigation.querySelectorAll('button')];
@@ -181,16 +182,21 @@
     popup.style.top = `${Math.round(top)}px`;
   }
 
-  window.createCaveat = (text, label = 'Merknad') => {
+  const CAVEAT_ICONS = {
+    warning: '<path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.2M12 16.9v.2"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.4"/>',
+  };
+
+  window.createCaveat = (text, label = 'Merknad', kind = 'warning') => {
     caveatCount += 1;
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'caveat-button';
+    button.className = `caveat-button${kind === 'info' ? ' is-info' : ''}`;
     button.title = label;
     button.setAttribute('aria-label', label);
     button.setAttribute('aria-expanded', 'false');
     button.innerHTML =
-      '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.2M12 16.9v.2"/></svg>';
+      `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${CAVEAT_ICONS[kind] ?? CAVEAT_ICONS.warning}</svg>`;
 
     const popup = document.createElement('div');
     popup.id = `caveat-${caveatCount}`;
